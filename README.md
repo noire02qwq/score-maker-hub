@@ -2,7 +2,7 @@
 
 聚合 **DuET**、**MuScriptor**、**Transkun**、**ByteDance Piano Transcription**、**Aria-AMT** 五大开源钢琴谱与乐队多乐器谱模型的桌面级 Web 工作台。
 
-后端采用 **Go Kratos v2**（统一路由、串行队列、状态机、硬件与 Token 门控、ZIP 导出），前端采用 **Vite + TypeScript + Vue 3 + Naive UI**（明暗双主题、**霞鹜文楷** + **sivan/heti** 中文排版规范），推理层由 **Python + uv** 最小化薄执行器承担。
+后端采用 **Go Kratos v2**（统一路由、串行队列、状态机、硬件与 Token 门控、ZIP 导出），前端采用 **Vite + TypeScript + Vue 3 + Naive UI**（**`nord-stage`** 红白灰浅色 / **`yamaha-montage`** 黑蓝白深色双旗舰硬件主题、**霞鹜文楷** + **sivan/heti** 中文排版规范），推理层由 **Python + uv** 最小化薄执行器承担。
 
 > 默认前端访问端口：**`947`**（`http://localhost:947`）。
 
@@ -72,10 +72,12 @@ powershell -File scripts\services.ps1 up -Mode docker -Gpu
 
 ## 文档索引
 
-- [OpenSpec 规格总览](./openspec/project.md)
+- [整体规格书（人类可读）](./docs/SPEC.md)
+- [系统架构与分层模块边界](./docs/ARCHITECTURE.md)
+- [OpenSpec 分模块规格](./openspec/project.md)
 - [Docker 部署与运维指南](./docs/DEPLOYMENT.md)
 - [模型权重下载与 HF Token 配置](./docs/MODELS.md)
-- [本地开发与 Git 分支规范](./docs/DEVELOPMENT.md)
+- [本地开发、TDD 与提交规范](./docs/DEVELOPMENT.md)
 
 ## 开源许可
 

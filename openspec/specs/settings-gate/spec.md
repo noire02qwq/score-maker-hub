@@ -3,7 +3,7 @@
 ## Requirements
 
 ### 1. 主题设置
-- 切换 浅色 / 深色 / 跟随系统。
+- 切换 `nord-stage`（浅色 · Nord Stage 4 红白灰）/ `yamaha-montage`（深色 · Yamaha Montage M8x 黑蓝白）/ `system`（跟随系统），并展示对应配色色板预览。
 
 ### 2. Hugging Face Token 配置
 - 支持保存/清除 `HF_TOKEN`（后端脱敏返回，不明文暴露）及切换 `HF_ENDPOINT`（默认国内友好 `https://hf-mirror.com` / 官方）。

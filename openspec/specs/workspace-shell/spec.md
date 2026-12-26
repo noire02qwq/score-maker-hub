@@ -9,10 +9,12 @@
   - 收起宽度 `64px`：**仅展示图标**，悬停显示 Tooltip。
 - 折叠状态持久化至 `localStorage`。
 
-### 2. 明暗双主题（Editorial Music Studio）
-- 支持 **浅色（宣纸手稿）** / **深色（深夜录音棚）** / **跟随系统**。
-  - 浅色主色：底色 `#FAF8F4`、卡片 `#FFFFFF`、边框 `#E6E0D6`、正文 `#1F1D1A`、靛青 `#2C5E8A`、琥珀 `#C58B2A`。
-  - 深色主色：底色 `#141518`、卡片 `#1C1E23`、边框 `#2C3038`、正文 `#EAE6DF`、晴蓝 `#5B9BD5`、暖金 `#E6B34B`。
+### 2. 双旗舰硬件灵感主题（`nord-stage` / `yamaha-montage`）
+- **`nord-stage`（浅色 · 灵感源自 Nord Stage 4，红 / 白 / 灰）**：
+  - 底色 `#F5F5F4`、卡片 `#FFFFFF`、次级底 `#EBEBEB`、边框 `#D8D8DC`、正文 `#18181B`、次要文字 `#52525B`、主色 **Nord Red** `#C8102E`（悬停 `#A80D26`）、强调/LED `#E11D48` / `#D97706`。
+- **`yamaha-montage`（深色 · 灵感源自 Yamaha Montage M8x，黑 / 蓝 / 白）**：
+  - 底色 `#0B0D11`、卡片 `#131720`、次级底 `#1A202C`、边框 `#263042`、正文 `#F4F7FB`、次要文字 `#94A3B8`、主色 **Super Knob Blue** `#2998FF`（悬停 `#4DAEFF`）、强调 `#38BDF8`。
+- 同时支持 `system`（跟随系统深浅自动映射为 `nord-stage` / `yamaha-montage`），兼容旧值 `light` → `nord-stage`、`dark` → `yamaha-montage`。
 - 主题即时驱动 Naive UI `NConfigProvider` 与 CSS 自定义属性，并持久化。
 
 ### 3. 字体与中文排版（`LXGW WenKai` + `sivan/heti`）
@@ -22,4 +24,4 @@
 
 ## Scenarios
 - `WHEN` 用户点击侧边栏收起按钮 `THEN` 侧边栏平滑收缩至 64px 仅显示图标，主内容区自适应扩宽，刷新后保持收起。
-- `WHEN` 用户切换明暗主题 `THEN` 界面配色、Naive UI 组件与 `.heti` 正文颜色同步更新无闪烁。
+- `WHEN` 用户在设置页或顶栏切换 `nord-stage` / `yamaha-montage` `THEN` 界面配色、Naive UI 组件、激活指示条与 `.heti` 正文颜色同步更新无闪烁。
