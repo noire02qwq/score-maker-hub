@@ -185,3 +185,95 @@ export const startDownloadAllWeights = (source: 'hf-mirror' | 'hf') =>
       body: JSON.stringify({ source }),
     },
   )
+
+export type TaskStatus = 'draft' | 'queued' | 'running' | 'completed' | 'failed'
+export type TaskTab = 'all' | 'draft' | 'queue' | 'completed'
+
+export interface Task {
+  id: string
+  name: string
+  model_id: string
+  status: TaskStatus
+  queue_order?: number
+  input_filename: string
+  input_path: string
+  output_parent_dir: string
+  output_dir: string
+  model_config?: Record<string, unknown>
+  progress: number
+  stage_text: string
+  error_message?: string
+  duration_ms?: number
+  created_at: string
+  updated_at: string
+  started_at?: string
+  finished_at?: string
+}
+
+export interface DashboardCounts {
+  all: number
+  draft: number
+  queue: number
+  completed: number
+}
+
+export interface DashboardResponse {
+  counts: DashboardCounts
+  recent: {
+    draft: Task[]
+    queue: Task[]
+    completed: Task[]
+  }
+  running: Task | null
+}
+
+export interface TasksListResponse {
+  tab: TaskTab
+  counts: DashboardCounts
+  tasks: Task[]
+}
+
+export const fetchDashboard = () => requestJson<DashboardResponse>('/api/v1/dashboard')
+export const fetchTasks = (tab: TaskTab) =>
+  requestJson<TasksListResponse>(`/api/v1/tasks?tab=${tab}`)
+export const createTaskDraft = (payload: {
+  name: string
+  model_id: string
+  output_parent_dir?: string
+  input_filename?: string
+  model_config?: Record<string, unknown>
+}) =>
+  requestJson<Task>('/api/v1/tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+export const updateTask = (
+  id: string,
+  payload: {
+    name?: string
+    model_id?: string
+    output_parent_dir?: string
+    model_config?: Record<string, unknown>
+  },
+) =>
+  requestJson<Task>(`/api/v1/tasks/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+export const startTaskApi = (id: string) =>
+  requestJson<Task>(`/api/v1/tasks/${id}/start`, { method: 'POST' })
+export const stopTaskApi = (id: string) =>
+  requestJson<{ id: string; stopped: boolean }>(`/api/v1/tasks/${id}/stop`, { method: 'POST' })
+export const reorderQueueApi = (taskIds: string[]) =>
+  requestJson<{ tasks: Task[] }>('/api/v1/queue/reorder', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ task_ids: taskIds }),
+  })
+export const deleteTaskApi = (id: string, deleteFiles: boolean) =>
+  requestJson<{ id: string; deleted: boolean; deleted_files: boolean }>(
+    `/api/v1/tasks/${id}?delete_files=${deleteFiles ? 'true' : 'false'}`,
+    { method: 'DELETE' },
+  )

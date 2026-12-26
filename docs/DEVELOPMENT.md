@@ -50,6 +50,7 @@ powershell -File scripts\services.ps1 down
 - `master`：仅保存 OpenSpec / 整体规格书与稳定发版里程碑。
 - `dev`：日常开发集成分支（自 `master` 拉出）。
 - `feat/<phase>` / `fix/<issue>`：每个开发阶段从 `dev` 拉出新分支，验证通过并经用户验收后再合回 `dev`。
+- **实时推送**：每次原子提交完成后立即执行 `git push` 推送至 `origin`，确保远端分支实时同步。
 
 ## 6. 下期 Wails 全依赖打包演进
 

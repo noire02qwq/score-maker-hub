@@ -8,11 +8,9 @@ import (
 
 // TaskRepo 抽象任务持久化接口（Docker 版使用 MySQL 8.0，下期 Wails 桌面版无缝切 SQLite）。
 type TaskRepo interface {
-	List(ctx context.Context, statusFilter string) ([]biz.Task, error)
-	Get(ctx context.Context, id string) (*biz.Task, error)
-	Create(ctx context.Context, t *biz.Task) error
-	Update(ctx context.Context, t *biz.Task) error
-	Delete(ctx context.Context, id string) error
+	biz.TaskStore
+	ListByTab(ctx context.Context, tab string) ([]biz.Task, error)
+	Counts(ctx context.Context) (biz.DashboardCounts, error)
 	Ping(ctx context.Context) error
 	Mode() string
 }

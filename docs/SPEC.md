@@ -62,6 +62,10 @@
 - **排队运行中**：`running` 锁定置顶不可拖动；其余 `queued` 条目支持**拖拽调整顺序**并持久化。
 - **停止任务**：停止 `queued` 退回配置中；停止 `running` 终止子进程 100% 释放显存、退回配置中并**立即自动启动下一条**。
 - **删除条目（双次弹窗）**：第一次弹窗选择「仅删除记录」或「同时删除输出目录」；第二次弹窗明确展示任务名、路径与风险警示，确认后执行。
+- **已落地 API（M2）**：
+  - `GET /api/v1/dashboard`
+  - `GET /api/v1/tasks?tab=all|draft|queue|completed`、`POST /api/v1/tasks`、`GET/PUT/DELETE /api/v1/tasks/{id}`
+  - `POST /api/v1/tasks/{id}/start`、`POST /api/v1/tasks/{id}/stop`、`PUT /api/v1/queue/reorder`
 
 ### 3.5 设置页（`/settings`）
 - **主题切换**：`nord-stage`（红白灰）/ `yamaha-montage`（黑蓝白）/ `system`，带色板预览条。

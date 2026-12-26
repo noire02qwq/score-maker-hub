@@ -51,14 +51,121 @@ func (s *MySQLStore) List(ctx context.Context, statusFilter string) ([]biz.Task,
 		args = append(args, statusFilter)
 	}
 	query += " ORDER BY COALESCE(queue_order, 2147483647) ASC, created_at DESC"
+	return s.queryTasks(ctx, query, args...)
+}
 
+func (s *MySQLStore) ListByTab(ctx context.Context, tab string) ([]biz.Task, error) {
+	base := `SELECT id, name, model_id, status, queue_order, input_filename, input_path,
+		output_parent_dir, output_dir, model_config_json, progress, stage_text,
+		error_message, duration_ms, created_at, updated_at, started_at, finished_at
+		FROM tasks`
+	switch tab {
+	case biz.TaskTabDraft:
+		return s.queryTasks(ctx, base+" WHERE status = 'draft' ORDER BY updated_at DESC")
+	case biz.TaskTabQueue:
+		return s.queryTasks(ctx, base+" WHERE status IN ('running', 'queued') ORDER BY (status = 'running') DESC, COALESCE(queue_order, 2147483647) ASC, created_at ASC")
+	case biz.TaskTabCompleted:
+		return s.queryTasks(ctx, base+" WHERE status IN ('completed', 'failed') ORDER BY updated_at DESC")
+	default:
+		return s.queryTasks(ctx, base+" ORDER BY updated_at DESC")
+	}
+}
+
+func (s *MySQLStore) Counts(ctx context.Context) (biz.DashboardCounts, error) {
+	var c biz.DashboardCounts
+	rows, err := s.db.QueryContext(ctx, "SELECT status, COUNT(*) FROM tasks GROUP BY status")
+	if err != nil {
+		return c, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var status string
+		var cnt int
+		if err := rows.Scan(&status, &cnt); err != nil {
+			return c, err
+		}
+		c.All += cnt
+		switch biz.TaskStatus(status) {
+		case biz.TaskStatusDraft:
+			c.Draft += cnt
+		case biz.TaskStatusQueued, biz.TaskStatusRunning:
+			c.Queue += cnt
+		case biz.TaskStatusCompleted, biz.TaskStatusFailed:
+			c.Completed += cnt
+		}
+	}
+	return c, rows.Err()
+}
+
+func (s *MySQLStore) MaxQueueOrder(ctx context.Context) (int, error) {
+	var maxVal sql.NullInt64
+	err := s.db.QueryRowContext(ctx, "SELECT MAX(queue_order) FROM tasks WHERE status = 'queued'").Scan(&maxVal)
+	if err != nil || !maxVal.Valid {
+		return 0, err
+	}
+	return int(maxVal.Int64), nil
+}
+
+func (s *MySQLStore) ReorderQueue(ctx context.Context, queuedIDs []string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	for _, id := range queuedIDs {
+		var status string
+		if err := tx.QueryRowContext(ctx, "SELECT status FROM tasks WHERE id = ?", id).Scan(&status); err != nil {
+			return err
+		}
+		if biz.TaskStatus(status) == biz.TaskStatusRunning {
+			return biz.ErrCannotReorderRunning
+		}
+	}
+	order := 1
+	for _, id := range queuedIDs {
+		res, err := tx.ExecContext(ctx, "UPDATE tasks SET queue_order = ? WHERE id = ? AND status = 'queued'", order, id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			order++
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *MySQLStore) NextQueued(ctx context.Context) (*biz.Task, error) {
+	list, err := s.queryTasks(ctx, `SELECT id, name, model_id, status, queue_order, input_filename, input_path,
+		output_parent_dir, output_dir, model_config_json, progress, stage_text,
+		error_message, duration_ms, created_at, updated_at, started_at, finished_at
+		FROM tasks WHERE status = 'queued'
+		ORDER BY COALESCE(queue_order, 2147483647) ASC, created_at ASC LIMIT 1`)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	cp := list[0]
+	return &cp, nil
+}
+
+func (s *MySQLStore) RecoverInterrupted(ctx context.Context) (int, error) {
+	res, err := s.db.ExecContext(ctx,
+		"UPDATE tasks SET status='draft', queue_order=NULL, progress=0, stage_text='服务重启，已退回配置中' WHERE status='running'")
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
+func (s *MySQLStore) queryTasks(ctx context.Context, query string, args ...any) ([]biz.Task, error) {
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var out []biz.Task
+	out := make([]biz.Task, 0)
 	for rows.Next() {
 		t, err := scanTask(rows)
 		if err != nil {

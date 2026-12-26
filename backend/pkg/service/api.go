@@ -19,26 +19,33 @@ import (
 )
 
 type API struct {
-	cfg      *conf.Config
-	tasks    data.TaskRepo
-	settings data.SettingRepo
-	runners  *runner.Client
-	weights  *biz.WeightsManager
+	cfg       *conf.Config
+	tasks     data.TaskRepo
+	settings  data.SettingRepo
+	runners   *runner.Client
+	weights   *biz.WeightsManager
+	scheduler *biz.Scheduler
 }
 
 func NewAPI(cfg *conf.Config, tasks data.TaskRepo, settings data.SettingRepo, runners *runner.Client) *API {
 	return &API{
-		cfg:      cfg,
-		tasks:    tasks,
-		settings: settings,
-		runners:  runners,
-		weights:  biz.NewWeightsManager(cfg.Paths.ModelsDir, nil, nil),
+		cfg:       cfg,
+		tasks:     tasks,
+		settings:  settings,
+		runners:   runners,
+		weights:   biz.NewWeightsManager(cfg.Paths.ModelsDir, nil, nil),
+		scheduler: biz.NewScheduler(tasks, &biz.MockExecutor{StepDelay: 250 * time.Millisecond}, cfg.Paths.OutputsDir),
 	}
+}
+
+func (a *API) Scheduler() *biz.Scheduler {
+	return a.scheduler
 }
 
 func (a *API) Register(srv *khttp.Server) {
 	r := srv.Route("/api/v1")
 	r.GET("/health", a.handleHealth)
+	r.GET("/dashboard", a.handleDashboard)
 	r.GET("/system/capabilities", a.handleCapabilities)
 	r.POST("/system/cuda/probe", a.handleCudaProbe)
 	r.GET("/settings", a.handleGetSettings)
@@ -47,6 +54,14 @@ func (a *API) Register(srv *khttp.Server) {
 	r.POST("/models/weights/download-all", a.handleDownloadAllWeights)
 	r.POST("/models/weights/{id}/download", a.handleDownloadWeight)
 	r.POST("/models/weights/{id}/cancel", a.handleCancelWeight)
+	r.GET("/tasks", a.handleListTasks)
+	r.POST("/tasks", a.handleCreateTask)
+	r.GET("/tasks/{id}", a.handleGetTask)
+	r.PUT("/tasks/{id}", a.handleUpdateTask)
+	r.DELETE("/tasks/{id}", a.handleDeleteTask)
+	r.POST("/tasks/{id}/start", a.handleStartTask)
+	r.POST("/tasks/{id}/stop", a.handleStopTask)
+	r.PUT("/queue/reorder", a.handleReorderQueue)
 }
 
 func (a *API) handleHealth(ctx khttp.Context) error {
