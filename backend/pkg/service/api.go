@@ -63,6 +63,9 @@ func (a *API) Register(srv *khttp.Server) {
 	r.POST("/tasks/{id}/start", a.handleStartTask)
 	r.POST("/tasks/{id}/stop", a.handleStopTask)
 	r.GET("/tasks/{id}/events", a.handleTaskEventsSSE)
+	r.GET("/tasks/{id}/artifacts/tree", a.handleArtifactTree)
+	r.GET("/tasks/{id}/artifacts/file", a.handleArtifactFile)
+	r.GET("/tasks/{id}/artifacts/zip", a.handleArtifactZip)
 	r.PUT("/queue/reorder", a.handleReorderQueue)
 }
 

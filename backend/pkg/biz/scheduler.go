@@ -132,9 +132,45 @@ func (m *MockExecutor) ExecuteStream(ctx context.Context, task *Task, onProgress
 			if raw, err := json.MarshalIndent(report, "", "  "); err == nil {
 				_ = os.WriteFile(filepath.Join(task.OutputDir, "report.json"), raw, 0o644)
 			}
+			exportNotes := make([]map[string]any, 0, len(sampleNotes))
+			for i, n := range sampleNotes {
+				exportNotes = append(exportNotes, map[string]any{
+					"index":      i,
+					"pitch":      n.pitch,
+					"start":      n.start,
+					"end":        n.end,
+					"instrument": n.inst,
+				})
+			}
+			if raw, err := json.MarshalIndent(exportNotes, "", "  "); err == nil {
+				_ = os.WriteFile(filepath.Join(task.OutputDir, "notes.json"), raw, 0o644)
+			}
+			_ = os.WriteFile(filepath.Join(task.OutputDir, "transcription.mid"), sampleDemoMIDI(), 0o644)
 		}
 	}
 	return nil
+}
+
+// sampleDemoMIDI 生成一段合法的最小标准 MIDI 文件（C4-E4-G4-C5 琶音），供 Mock 模式直接播放与卷帘预览。
+func sampleDemoMIDI() []byte {
+	// Format 0, 1 track, 480 ticks per quarter note
+	track := []byte{
+		0x00, 0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20, // Tempo: 120 BPM
+		0x00, 0x90, 60, 96, // C4 on
+		0x83, 0x60, 0x80, 60, 0, // wait 480, C4 off
+		0x00, 0x90, 64, 96, // E4 on
+		0x83, 0x60, 0x80, 64, 0, // E4 off
+		0x00, 0x90, 67, 96, // G4 on
+		0x83, 0x60, 0x80, 67, 0, // G4 off
+		0x00, 0x90, 72, 108, // C5 on
+		0x87, 0x40, 0x80, 72, 0, // wait 960, C5 off
+		0x00, 0xFF, 0x2F, 0x00, // End of track
+	}
+	header := []byte{
+		'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
+		'M', 'T', 'r', 'k', 0, 0, 0, byte(len(track)),
+	}
+	return append(header, track...)
 }
 
 type Scheduler struct {

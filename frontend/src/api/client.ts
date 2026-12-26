@@ -354,3 +354,34 @@ export function subscribeTaskEvents(
   }
   return () => es.close()
 }
+
+export type ArtifactKind = 'dir' | 'midi' | 'pdf' | 'musicxml' | 'audio' | 'json' | 'csv' | 'text' | 'binary'
+
+export interface ArtifactNode {
+  name: string
+  path: string
+  is_dir: boolean
+  size: number
+  kind: ArtifactKind
+  children?: ArtifactNode[]
+}
+
+export interface ArtifactTreeResponse {
+  task_id: string
+  output_dir: string
+  file_count: number
+  total_bytes: number
+  tree: ArtifactNode[]
+}
+
+export const fetchArtifactTree = (taskId: string) =>
+  requestJson<ArtifactTreeResponse>(`/api/v1/tasks/${taskId}/artifacts/tree`)
+
+export const artifactFileUrl = (taskId: string, relPath: string, download = false) => {
+  const qs = new URLSearchParams({ path: relPath })
+  if (download) qs.set('download', '1')
+  return apiUrl(`/api/v1/tasks/${taskId}/artifacts/file?${qs.toString()}`)
+}
+
+export const artifactZipUrl = (taskId: string) =>
+  apiUrl(`/api/v1/tasks/${taskId}/artifacts/zip`)

@@ -34,6 +34,7 @@ import ByteDanceForm from '../components/model-forms/ByteDanceForm.vue'
 import DuETForm from '../components/model-forms/DuETForm.vue'
 import MuScriptorForm from '../components/model-forms/MuScriptorForm.vue'
 import TranskunForm from '../components/model-forms/TranskunForm.vue'
+import ArtifactPreviewPanel from '../components/preview/ArtifactPreviewPanel.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useStudioStore } from '../stores/studio'
 
@@ -419,14 +420,17 @@ onBeforeUnmount(() => {
         </NSpace>
       </NTabPane>
 
-      <!-- Tab 3: 预览（M4 完成） -->
+      <!-- Tab 3: 预览 -->
       <NTabPane name="preview" tab="预览">
-        <NSpace vertical :size="12">
-          <div class="heti smh-prose">
-            <p>
-              本阶段（M4）将接入左侧产物文件树、MIDI 音频播放与同步钢琴卷帘、PDF 与 OSMD 五线谱预览，以及一键导出 ZIP。
-            </p>
-          </div>
+        <NSpace vertical :size="14">
+          <NAlert v-if="!studioStore.currentTask" type="info" :bordered="false">
+            尚未选择任务，请从主页/管理页打开已完成任务，或在「配置」「编写」中运行任务。
+          </NAlert>
+          <ArtifactPreviewPanel
+            v-else
+            :task-id="studioStore.currentTask.id"
+            :task-name="studioStore.currentTask.name"
+          />
           <NButton quaternary style="align-self: flex-start" @click="router.push({ name: 'dashboard' })">
             回主页
           </NButton>

@@ -1,0 +1,112 @@
+<script setup lang="ts">
+import { DownloadOutline } from '@vicons/ionicons5'
+import { NAlert, NButton, NDataTable, NIcon, NSpace, NSpin } from 'naive-ui'
+import { computed, onMounted, ref, watch } from 'vue'
+import type { ArtifactKind } from '../../api/client'
+
+const props = defineProps<{
+  url: string
+  downloadUrl: string
+  filename: string
+  kind: ArtifactKind
+}>()
+
+const loading = ref(false)
+const error = ref('')
+const textContent = ref('')
+
+const isBinary = computed(() => props.kind === 'binary')
+
+const csvData = computed(() => {
+  if (props.kind !== 'csv' || !textContent.value) return { columns: [], rows: [] }
+  const lines = textContent.value.split(/\r?\n/).filter((l) => l.trim() !== '')
+  if (lines.length === 0) return { columns: [], rows: [] }
+  const headers = lines[0].split(',')
+  const columns = headers.map((h, i) => ({ title: h, key: `c${i}`, ellipsis: { tooltip: true } }))
+  const rows = lines.slice(1, 201).map((line, ri) => {
+    const parts = line.split(',')
+    const row: Record<string, string | number> = { key: ri }
+    headers.forEach((_, i) => {
+      row[`c${i}`] = parts[i] ?? ''
+    })
+    return row
+  })
+  return { columns, rows }
+})
+
+async function load() {
+  if (isBinary.value) {
+    textContent.value = ''
+    return
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    const resp = await fetch(props.url)
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+    const raw = await resp.text()
+    if (props.kind === 'json') {
+      try {
+        textContent.value = JSON.stringify(JSON.parse(raw), null, 2)
+      } catch {
+        textContent.value = raw
+      }
+    } else {
+      textContent.value = raw.slice(0, 200_000)
+    }
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '读取文件失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(() => props.url, load)
+onMounted(load)
+</script>
+
+<template>
+  <NSpace vertical :size="10">
+    <NSpace justify="space-between" align="center">
+      <span class="smh-mono" style="font-size: 13px; font-weight: 600">{{ filename }}</span>
+      <NButton tag="a" :href="downloadUrl" size="small" type="primary" secondary>
+        <template #icon><NIcon><DownloadOutline /></NIcon></template>
+        下载文件
+      </NButton>
+    </NSpace>
+
+    <NAlert v-if="isBinary" type="info" :bordered="false">
+      该文件为二进制格式，暂不支持直接在线预览，请点击右上角下载到本地查看。
+    </NAlert>
+
+    <NAlert v-else-if="error" type="error" :bordered="false">{{ error }}</NAlert>
+
+    <NSpin v-else :show="loading">
+      <NDataTable
+        v-if="kind === 'csv' && csvData.columns.length > 0"
+        :columns="csvData.columns"
+        :data="csvData.rows"
+        size="small"
+        :max-height="460"
+      />
+      <pre v-else class="smh-code-view smh-mono">{{ textContent }}</pre>
+    </NSpin>
+  </NSpace>
+</template>
+
+<style scoped>
+.smh-code-view {
+  margin: 0;
+  padding: 14px;
+  max-height: 500px;
+  overflow: auto;
+  border-radius: 8px;
+  border: 1px solid var(--smh-border);
+  background: var(--smh-surface-muted);
+  color: var(--smh-text);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+</style>
