@@ -50,6 +50,73 @@ func (m *MemoryStore) List(_ context.Context, statusFilter string) ([]biz.Task, 
 	return out, nil
 }
 
+func (m *MemoryStore) ListByTab(_ context.Context, tab string) ([]biz.Task, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]biz.Task, 0, len(m.tasks))
+	for _, t := range m.tasks {
+		switch tab {
+		case biz.TaskTabDraft:
+			if t.Status != biz.TaskStatusDraft {
+				continue
+			}
+		case biz.TaskTabQueue:
+			if t.Status != biz.TaskStatusRunning && t.Status != biz.TaskStatusQueued {
+				continue
+			}
+		case biz.TaskTabCompleted:
+			if t.Status != biz.TaskStatusCompleted && t.Status != biz.TaskStatusFailed {
+				continue
+			}
+		}
+		out = append(out, t)
+	}
+	if tab == biz.TaskTabQueue {
+		sort.Slice(out, func(i, j int) bool {
+			ri := out[i].Status == biz.TaskStatusRunning
+			rj := out[j].Status == biz.TaskStatusRunning
+			if ri != rj {
+				return ri
+			}
+			oi := 1 << 30
+			oj := 1 << 30
+			if out[i].QueueOrder != nil {
+				oi = *out[i].QueueOrder
+			}
+			if out[j].QueueOrder != nil {
+				oj = *out[j].QueueOrder
+			}
+			if oi != oj {
+				return oi < oj
+			}
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		})
+	} else {
+		sort.Slice(out, func(i, j int) bool {
+			return out[i].UpdatedAt.After(out[j].UpdatedAt)
+		})
+	}
+	return out, nil
+}
+
+func (m *MemoryStore) Counts(_ context.Context) (biz.DashboardCounts, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var c biz.DashboardCounts
+	for _, t := range m.tasks {
+		c.All++
+		switch t.Status {
+		case biz.TaskStatusDraft:
+			c.Draft++
+		case biz.TaskStatusQueued, biz.TaskStatusRunning:
+			c.Queue++
+		case biz.TaskStatusCompleted, biz.TaskStatusFailed:
+			c.Completed++
+		}
+	}
+	return c, nil
+}
+
 func (m *MemoryStore) Get(_ context.Context, id string) (*biz.Task, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -71,14 +138,17 @@ func (m *MemoryStore) Create(_ context.Context, t *biz.Task) error {
 	return nil
 }
 
-func (m *MemoryStore) Update(_ context.Context, t *biz.Task) error {
+func (m *MemoryStore) Update(_ context.Context, t *Task) error {
+	return m.updateTask(t)
+}
+
+func (m *MemoryStore) updateTask(t *biz.Task) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, ok := m.tasks[t.ID]; !ok {
 		return errors.New("task not found")
 	}
 	t.UpdatedAt = time.Now()
-	// deep copy map via JSON for safety
 	if t.ModelConfig != nil {
 		if raw, err := json.Marshal(t.ModelConfig); err == nil {
 			var cp map[string]any
@@ -91,11 +161,97 @@ func (m *MemoryStore) Update(_ context.Context, t *biz.Task) error {
 	return nil
 }
 
+type Task = biz.Task
+
 func (m *MemoryStore) Delete(_ context.Context, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.tasks, id)
 	return nil
+}
+
+func (m *MemoryStore) MaxQueueOrder(_ context.Context) (int, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	maxVal := 0
+	for _, t := range m.tasks {
+		if t.Status == biz.TaskStatusQueued && t.QueueOrder != nil && *t.QueueOrder > maxVal {
+			maxVal = *t.QueueOrder
+		}
+	}
+	return maxVal, nil
+}
+
+func (m *MemoryStore) ReorderQueue(_ context.Context, queuedIDs []string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, id := range queuedIDs {
+		t, ok := m.tasks[id]
+		if !ok {
+			return sql.ErrNoRows
+		}
+		if t.Status == biz.TaskStatusRunning {
+			return biz.ErrCannotReorderRunning
+		}
+	}
+	order := 1
+	for _, id := range queuedIDs {
+		t := m.tasks[id]
+		if t.Status != biz.TaskStatusQueued {
+			continue
+		}
+		v := order
+		t.QueueOrder = &v
+		t.UpdatedAt = time.Now()
+		m.tasks[id] = t
+		order++
+	}
+	return nil
+}
+
+func (m *MemoryStore) NextQueued(_ context.Context) (*biz.Task, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var best *biz.Task
+	for _, t := range m.tasks {
+		if t.Status != biz.TaskStatusQueued {
+			continue
+		}
+		cp := t
+		if best == nil {
+			best = &cp
+			continue
+		}
+		bo, to := 1<<30, 1<<30
+		if best.QueueOrder != nil {
+			bo = *best.QueueOrder
+		}
+		if cp.QueueOrder != nil {
+			to = *cp.QueueOrder
+		}
+		if to < bo || (to == bo && cp.CreatedAt.Before(best.CreatedAt)) {
+			best = &cp
+		}
+	}
+	return best, nil
+}
+
+func (m *MemoryStore) RecoverInterrupted(_ context.Context) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for id, t := range m.tasks {
+		if t.Status == biz.TaskStatusRunning {
+			t.Status = biz.TaskStatusDraft
+			t.QueueOrder = nil
+			t.Progress = 0
+			t.StageText = "服务重启，已退回配置中"
+			t.UpdatedAt = time.Now()
+			m.tasks[id] = t
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (m *MemoryStore) GetAll(_ context.Context) (map[string]string, error) {
