@@ -6,7 +6,7 @@ import { useThemeStore } from './stores/theme'
 
 const themeStore = useThemeStore()
 
-const activeTheme = computed(() => (themeStore.resolved === 'dark' ? darkTheme : null))
+const activeTheme = computed(() => (themeStore.isDark ? darkTheme : null))
 
 onMounted(() => {
   themeStore.init()

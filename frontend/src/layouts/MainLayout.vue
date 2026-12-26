@@ -83,6 +83,7 @@ onMounted(() => {
       :width="220"
       class="smh-sider"
     >
+      <div class="smh-led-bar" />
       <div class="smh-brand" @click="router.push({ name: 'dashboard' })">
         <span class="smh-brand-mark">♪</span>
         <span v-if="!collapsed" class="smh-brand-text">Score Maker Hub</span>
@@ -122,10 +123,19 @@ onMounted(() => {
           <NTag :type="backendOnline ? 'success' : 'warning'" size="small" round>
             {{ backendOnline ? `后端在线 · ${health?.storage.mode || 'mysql'}` : '后端未连接' }}
           </NTag>
-          <NButton quaternary circle @click="themeStore.toggleQuick" aria-label="切换明暗主题">
+          <NTag size="small" round :bordered="false">
+            {{ themeStore.resolved === 'yamaha-montage' ? 'Yamaha Montage M8x' : 'Nord Stage 4' }}
+          </NTag>
+          <NButton
+            quaternary
+            circle
+            :title="themeStore.isDark ? '切换至 Nord Stage 4（浅色）' : '切换至 Yamaha Montage M8x（深色）'"
+            @click="themeStore.toggleQuick"
+            aria-label="切换明暗主题"
+          >
             <template #icon>
               <NIcon>
-                <SunnyOutline v-if="themeStore.resolved === 'dark'" />
+                <SunnyOutline v-if="themeStore.isDark" />
                 <MoonOutline v-else />
               </NIcon>
             </template>

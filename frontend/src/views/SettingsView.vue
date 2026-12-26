@@ -47,14 +47,30 @@ onMounted(async () => {
 <template>
   <NSpace vertical :size="16">
     <NCard title="外观主题">
-      <NRadioGroup
-        :value="themeStore.mode"
-        @update:value="(v: ThemeMode) => themeStore.setMode(v)"
-      >
-        <NRadioButton value="light">浅色（宣纸手稿）</NRadioButton>
-        <NRadioButton value="dark">深色（深夜录音棚）</NRadioButton>
-        <NRadioButton value="system">跟随系统</NRadioButton>
-      </NRadioGroup>
+      <NSpace vertical :size="12">
+        <NRadioGroup
+          :value="themeStore.mode"
+          @update:value="(v: ThemeMode) => themeStore.setMode(v)"
+        >
+          <NRadioButton value="nord-stage">Nord Stage 4（浅色 · 红白灰）</NRadioButton>
+          <NRadioButton value="yamaha-montage">Yamaha Montage M8x（深色 · 黑蓝白）</NRadioButton>
+          <NRadioButton value="system">跟随系统</NRadioButton>
+        </NRadioGroup>
+        <NSpace :size="16" align="center">
+          <span class="smh-swatch-group">
+            <span class="smh-swatch" style="background: #c8102e" />
+            <span class="smh-swatch" style="background: #ffffff; border: 1px solid #d8d8dc" />
+            <span class="smh-swatch" style="background: #52525b" />
+            <span style="font-size: 12px; color: var(--smh-text-muted)">nord-stage</span>
+          </span>
+          <span class="smh-swatch-group">
+            <span class="smh-swatch" style="background: #0b0d11; border: 1px solid #263042" />
+            <span class="smh-swatch" style="background: #2998ff" />
+            <span class="smh-swatch" style="background: #f4f7fb; border: 1px solid #d8d8dc" />
+            <span style="font-size: 12px; color: var(--smh-text-muted)">yamaha-montage</span>
+          </span>
+        </NSpace>
+      </NSpace>
     </NCard>
 
     <NCard title="模型权重下载管理（M1 接入在线下载与进度）">
@@ -77,3 +93,18 @@ onMounted(async () => {
     </NCard>
   </NSpace>
 </template>
+
+<style scoped>
+.smh-swatch-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.smh-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+}
+</style>

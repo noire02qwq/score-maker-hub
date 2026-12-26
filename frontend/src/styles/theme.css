@@ -1,30 +1,32 @@
-/* Editorial Music Studio — 明暗双主题与霞鹜文楷 + Heti 作用域排版 */
+/* 双旗舰硬件灵感主题：nord-stage（Nord Stage 4 红白灰） / yamaha-montage（Yamaha Montage M8x 黑蓝白） */
 
 :root,
-html[data-theme='light'] {
-  --smh-bg: #faf8f4;
+html[data-theme='nord-stage'] {
+  --smh-bg: #f5f5f4;
   --smh-surface: #ffffff;
-  --smh-surface-muted: #f2eee6;
-  --smh-border: #e6e0d6;
-  --smh-text: #1f1d1a;
-  --smh-text-muted: #665f55;
-  --smh-primary: #2c5e8a;
-  --smh-primary-hover: #234c70;
-  --smh-accent: #c58b2a;
+  --smh-surface-muted: #ebebeb;
+  --smh-border: #d8d8dc;
+  --smh-text: #18181b;
+  --smh-text-muted: #52525b;
+  --smh-primary: #c8102e;
+  --smh-primary-hover: #a80d26;
+  --smh-accent: #d97706;
+  --smh-led-glow: rgba(200, 16, 46, 0.22);
   --smh-font-sans: 'LXGW WenKai', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --smh-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
 }
 
-html[data-theme='dark'] {
-  --smh-bg: #141518;
-  --smh-surface: #1c1e23;
-  --smh-surface-muted: #252830;
-  --smh-border: #2c3038;
-  --smh-text: #eae6df;
-  --smh-text-muted: #a6a097;
-  --smh-primary: #5b9bd5;
-  --smh-primary-hover: #73ace0;
-  --smh-accent: #e6b34b;
+html[data-theme='yamaha-montage'] {
+  --smh-bg: #0b0d11;
+  --smh-surface: #131720;
+  --smh-surface-muted: #1a202c;
+  --smh-border: #263042;
+  --smh-text: #f4f7fb;
+  --smh-text-muted: #94a3b8;
+  --smh-primary: #2998ff;
+  --smh-primary-hover: #4daeff;
+  --smh-accent: #38bdf8;
+  --smh-led-glow: rgba(41, 152, 255, 0.28);
 }
 
 * {
@@ -64,4 +66,12 @@ body,
 .heti.smh-prose a {
   color: var(--smh-primary);
   border-bottom-color: var(--smh-primary);
+}
+
+/* 硬件面板细节：侧边栏品牌顶线与激活指示灯 */
+.smh-led-bar {
+  height: 3px;
+  width: 100%;
+  background: var(--smh-primary);
+  box-shadow: 0 0 10px var(--smh-led-glow);
 }
