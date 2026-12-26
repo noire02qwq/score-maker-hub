@@ -24,6 +24,7 @@ import {
 import { computed, h, onMounted, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchHealth, type HealthResponse } from '../api/client'
+import { useSettingsStore } from '../stores/settings'
 import { useThemeStore } from '../stores/theme'
 
 const COLLAPSE_KEY = 'smh-sider-collapsed'
@@ -31,6 +32,7 @@ const COLLAPSE_KEY = 'smh-sider-collapsed'
 const route = useRoute()
 const router = useRouter()
 const themeStore = useThemeStore()
+const settingsStore = useSettingsStore()
 
 const collapsed = ref(localStorage.getItem(COLLAPSE_KEY) === '1')
 const health = ref<HealthResponse | null>(null)
@@ -66,6 +68,13 @@ async function refreshHealth() {
   } catch {
     backendOnline.value = false
   }
+}
+
+function handleQuickThemeToggle() {
+  themeStore.toggleQuick()
+  void settingsStore.saveSettings({ theme: themeStore.mode }).catch(() => {
+    // 后端未连接时仅更新本地主题
+  })
 }
 
 onMounted(() => {
@@ -130,7 +139,7 @@ onMounted(() => {
             quaternary
             circle
             :title="themeStore.isDark ? '切换至 Nord Stage 4（浅色）' : '切换至 Yamaha Montage M8x（深色）'"
-            @click="themeStore.toggleQuick"
+            @click="handleQuickThemeToggle"
             aria-label="切换明暗主题"
           >
             <template #icon>

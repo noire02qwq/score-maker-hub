@@ -69,6 +69,10 @@
 - **默认输出路径**：配置并展示 Docker 宿主机映射。
 - **本机 CUDA 联合检测**：汇总 `nvidia-smi` + `torch.cuda.is_available()` 结果，附驱动与 CUDA 下载链接。
 - **模型权重下载管理**：展示 7 个权重条目本地状态、体积、路径与许可；支持在线下载单个/全部权重（开发时亦可通过 `scripts\services.ps1 weights all` 一键拉齐）。
+- **已落地 API（M1）**：
+  - `GET /api/v1/settings`、`PUT /api/v1/settings`
+  - `GET /api/v1/system/capabilities`、`POST /api/v1/system/cuda/probe`
+  - `GET /api/v1/models/weights`、`POST /api/v1/models/weights/{id}/download`、`POST /api/v1/models/weights/{id}/cancel`、`POST /api/v1/models/weights/download-all`
 
 ---
 
