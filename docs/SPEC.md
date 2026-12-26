@@ -91,7 +91,7 @@
 
 ## 5. 一键脚本与工程规范
 
-- **统一脚本**：`scripts/services.ps1` 支持 `deps` / `cuda` / `build` / `up` / `down` / `restart` / `status` / `logs` / `weights`。
+- **统一脚本**：`scripts/services.ps1` 支持 `deps` / `cuda` / `build` / `up` / `down` / `restart` / `status` / `logs` / `weights`（前端包管理统一使用 **`pnpm`**，后端 Go，Python 运行时 `uv`）。
 - **磁盘红线**：全程严禁向 C 盘安装全局依赖；缓存落入 `.cache/`；缺失工具装至 `D:\Tools`。
 - **大文件忽略**：模型本体（`data/models/`）、上传音频、输出产物与缓存均被 `.gitignore` 忽略。
 - **开发纪律**：严格遵循 **TDD 红-绿-重构** 与 **及时分批原子提交**；Git 分支流为 `master` → `dev` → `feat/*` / `fix/*`。

@@ -4,13 +4,14 @@ $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 
 function Use-ProjectCaches {
     $cacheRoot = Join-Path $script:RepoRoot ".cache"
-    foreach ($sub in @("npm", "uv", "uv\python", "pip", "run", "tmp")) {
+    foreach ($sub in @("pnpm-store", "uv", "uv\python", "pip", "run", "tmp")) {
         $dir = Join-Path $cacheRoot $sub
         if (-not (Test-Path -LiteralPath $dir)) {
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
         }
     }
-    $env:NPM_CONFIG_CACHE = Join-Path $cacheRoot "npm"
+    $env:PNPM_STORE_DIR = Join-Path $cacheRoot "pnpm-store"
+    $env:PNPM_HOME = "D:\Tools\pnpm"
     $env:UV_CACHE_DIR = Join-Path $cacheRoot "uv"
     $env:UV_PYTHON_INSTALL_DIR = Join-Path $cacheRoot "uv\python"
     $env:PIP_CACHE_DIR = Join-Path $cacheRoot "pip"
@@ -68,10 +69,6 @@ function Get-ToolExe {
 
 function Get-GoExe {
     return Get-ToolExe -Names @("go") -ExtraPaths @("D:\Tools\go\bin\go.exe", "D:\dev\go\bin\go.exe")
-}
-
-function Get-NpmCmd {
-    return Get-ToolExe -Names @("npm.cmd", "npm") -ExtraPaths @("D:\Tools\nodejs\npm.cmd")
 }
 
 function Wait-HttpReady {

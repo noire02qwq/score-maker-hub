@@ -14,7 +14,7 @@ services:
     build:
       context: ./frontend
       args:
-        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+        PNPM_REGISTRY: ${PNPM_REGISTRY:-https://registry.npmmirror.com}
     image: score-maker-hub-frontend
     ports:
       - "${FRONTEND_PORT:-947}:80"

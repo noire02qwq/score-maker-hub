@@ -41,7 +41,7 @@ powershell -File scripts\services.ps1 up -Mode docker -Gpu
 
 | 命令 | 说明 |
 | --- | --- |
-| `services.ps1 deps` | 一键安装项目依赖（复用本机 Go/Node，缺失 `uv` 装至 `D:\Tools\uv`，缓存入 `.cache/`） |
+| `services.ps1 deps` | 一键安装项目依赖（复用本机 Go/Node，缺失 `pnpm`/`uv` 装至 `D:\Tools`，缓存入 `.cache/`） |
 | `services.ps1 cuda` | 检测本机 `nvidia-smi`、Docker GPU 透传与运行时 PyTorch CUDA |
 | `services.ps1 build [-Gpu \| -CpuOnly]` | 构建 5 容器镜像 |
 | `services.ps1 up [-Mode auto\|docker\|local] [-Gpu] [-Build] [-Mock]` | 一键启动全部服务 |
