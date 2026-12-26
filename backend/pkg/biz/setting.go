@@ -1,10 +1,18 @@
 package biz
 
+import "strings"
+
 const (
 	SettingTheme            = "theme"
 	SettingHFToken          = "hf_token"
 	SettingHFEndpoint       = "hf_endpoint"
 	SettingDefaultOutputDir = "default_output_dir"
+)
+
+const (
+	ThemeNordStage     = "nord-stage"
+	ThemeYamahaMontage = "yamaha-montage"
+	ThemeSystem        = "system"
 )
 
 type AppSettings struct {
@@ -13,6 +21,19 @@ type AppSettings struct {
 	HFTokenMasked     string `json:"hf_token_masked"`
 	HFEndpoint        string `json:"hf_endpoint"`
 	DefaultOutputDir  string `json:"default_output_dir"`
+}
+
+func NormalizeTheme(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case ThemeYamahaMontage, "dark":
+		return ThemeYamahaMontage
+	case ThemeSystem:
+		return ThemeSystem
+	case ThemeNordStage, "light":
+		return ThemeNordStage
+	default:
+		return ThemeNordStage
+	}
 }
 
 func MaskSecret(raw string) string {

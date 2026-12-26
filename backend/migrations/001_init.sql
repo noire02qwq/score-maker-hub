@@ -30,6 +30,6 @@ CREATE TABLE IF NOT EXISTS `app_settings` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO `app_settings` (`key`, `value`) VALUES
-    ('theme', 'light'),
+    ('theme', 'nord-stage'),
     ('hf_endpoint', 'https://hf-mirror.com'),
     ('default_output_dir', '/data/outputs');
