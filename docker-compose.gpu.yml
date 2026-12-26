@@ -1,0 +1,25 @@
+# NVIDIA GPU 透传覆盖：
+#   powershell -File scripts\services.ps1 up -Mode docker -Gpu
+# 或等价命令：
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+services:
+  runtime-band:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  runtime-piano:
+    build:
+      args:
+        DEVICE: cuda
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

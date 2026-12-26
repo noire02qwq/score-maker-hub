@@ -1,0 +1,201 @@
+<script setup lang="ts">
+import {
+  ChevronBackOutline,
+  ChevronForwardOutline,
+  HomeOutline,
+  ListOutline,
+  MoonOutline,
+  MusicalNotesOutline,
+  SettingsOutline,
+  SunnyOutline,
+} from '@vicons/ionicons5'
+import {
+  NButton,
+  NIcon,
+  NLayout,
+  NLayoutContent,
+  NLayoutHeader,
+  NLayoutSider,
+  NMenu,
+  NSpace,
+  NTag,
+  type MenuOption,
+} from 'naive-ui'
+import { computed, h, onMounted, ref, type Component } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { fetchHealth, type HealthResponse } from '../api/client'
+import { useThemeStore } from '../stores/theme'
+
+const COLLAPSE_KEY = 'smh-sider-collapsed'
+
+const route = useRoute()
+const router = useRouter()
+const themeStore = useThemeStore()
+
+const collapsed = ref(localStorage.getItem(COLLAPSE_KEY) === '1')
+const health = ref<HealthResponse | null>(null)
+const backendOnline = ref(false)
+
+function renderIcon(icon: Component) {
+  return () => h(NIcon, null, { default: () => h(icon) })
+}
+
+const menuOptions: MenuOption[] = [
+  { label: '主页', key: 'dashboard', icon: renderIcon(HomeOutline) },
+  { label: '制作', key: 'studio', icon: renderIcon(MusicalNotesOutline) },
+  { label: '管理', key: 'manage', icon: renderIcon(ListOutline) },
+  { label: '设置', key: 'settings', icon: renderIcon(SettingsOutline) },
+]
+
+const activeKey = computed(() => String(route.name || 'dashboard'))
+const pageTitle = computed(() => String(route.meta.title || '主页看板'))
+
+function toggleCollapse() {
+  collapsed.value = !collapsed.value
+  localStorage.setItem(COLLAPSE_KEY, collapsed.value ? '1' : '0')
+}
+
+function handleMenuSelect(key: string) {
+  void router.push({ name: key })
+}
+
+async function refreshHealth() {
+  try {
+    health.value = await fetchHealth()
+    backendOnline.value = true
+  } catch {
+    backendOnline.value = false
+  }
+}
+
+onMounted(() => {
+  void refreshHealth()
+})
+</script>
+
+<template>
+  <NLayout has-sider style="height: 100vh">
+    <NLayoutSider
+      bordered
+      collapse-mode="width"
+      :collapsed="collapsed"
+      :collapsed-width="64"
+      :width="220"
+      class="smh-sider"
+    >
+      <div class="smh-brand" @click="router.push({ name: 'dashboard' })">
+        <span class="smh-brand-mark">♪</span>
+        <span v-if="!collapsed" class="smh-brand-text">Score Maker Hub</span>
+      </div>
+
+      <NMenu
+        :value="activeKey"
+        :collapsed="collapsed"
+        :collapsed-width="64"
+        :collapsed-icon-size="22"
+        :options="menuOptions"
+        @update:value="handleMenuSelect"
+      />
+
+      <div class="smh-sider-footer">
+        <NButton
+          quaternary
+          block
+          :aria-label="collapsed ? '展开侧边栏' : '收起侧边栏'"
+          @click="toggleCollapse"
+        >
+          <template #icon>
+            <NIcon>
+              <ChevronForwardOutline v-if="collapsed" />
+              <ChevronBackOutline v-else />
+            </NIcon>
+          </template>
+          <span v-if="!collapsed">收起导航</span>
+        </NButton>
+      </div>
+    </NLayoutSider>
+
+    <NLayout>
+      <NLayoutHeader bordered class="smh-header">
+        <span class="smh-header-title">{{ pageTitle }}</span>
+        <NSpace align="center" :size="12">
+          <NTag :type="backendOnline ? 'success' : 'warning'" size="small" round>
+            {{ backendOnline ? `后端在线 · ${health?.storage.mode || 'mysql'}` : '后端未连接' }}
+          </NTag>
+          <NButton quaternary circle @click="themeStore.toggleQuick" aria-label="切换明暗主题">
+            <template #icon>
+              <NIcon>
+                <SunnyOutline v-if="themeStore.resolved === 'dark'" />
+                <MoonOutline v-else />
+              </NIcon>
+            </template>
+          </NButton>
+        </NSpace>
+      </NLayoutHeader>
+
+      <NLayoutContent class="smh-content" :native-scrollbar="false">
+        <router-view />
+      </NLayoutContent>
+    </NLayout>
+  </NLayout>
+</template>
+
+<style scoped>
+.smh-sider {
+  display: flex;
+  flex-direction: column;
+}
+
+.smh-sider :deep(.n-layout-sider-scroll-container) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.smh-brand {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--smh-border);
+  font-weight: 700;
+  color: var(--smh-primary);
+}
+
+.smh-brand-mark {
+  font-size: 22px;
+  color: var(--smh-accent);
+}
+
+.smh-brand-text {
+  font-size: 16px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.smh-sider-footer {
+  margin-top: auto;
+  padding: 10px;
+  border-top: 1px solid var(--smh-border);
+}
+
+.smh-header {
+  height: 60px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.smh-header-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.smh-content {
+  padding: 24px;
+  background: var(--smh-bg);
+}
+</style>

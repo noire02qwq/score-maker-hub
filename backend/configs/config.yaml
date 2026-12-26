@@ -1,0 +1,20 @@
+server:
+  http_addr: ":8000"
+storage:
+  mode: "mysql"
+  mysql_dsn: "smh:score_maker_dev@tcp(127.0.0.1:24306)/score_maker_hub?charset=utf8mb4&parseTime=True&loc=Local"
+paths:
+  data_dir: "/data"
+  uploads_dir: "/data/uploads"
+  outputs_dir: "/data/outputs"
+  models_dir: "/data/models"
+  default_output_dir: "/data/outputs"
+  host_output_root: "./data/outputs"
+  host_models_root: "./data/models"
+hf:
+  token: ""
+  endpoint: "https://hf-mirror.com"
+runtimes:
+  band_url: "http://127.0.0.1:24201"
+  piano_url: "http://127.0.0.1:24202"
+max_upload_mb: 512

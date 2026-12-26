@@ -1,0 +1,67 @@
+/* Editorial Music Studio — 明暗双主题与霞鹜文楷 + Heti 作用域排版 */
+
+:root,
+html[data-theme='light'] {
+  --smh-bg: #faf8f4;
+  --smh-surface: #ffffff;
+  --smh-surface-muted: #f2eee6;
+  --smh-border: #e6e0d6;
+  --smh-text: #1f1d1a;
+  --smh-text-muted: #665f55;
+  --smh-primary: #2c5e8a;
+  --smh-primary-hover: #234c70;
+  --smh-accent: #c58b2a;
+  --smh-font-sans: 'LXGW WenKai', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --smh-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+}
+
+html[data-theme='dark'] {
+  --smh-bg: #141518;
+  --smh-surface: #1c1e23;
+  --smh-surface-muted: #252830;
+  --smh-border: #2c3038;
+  --smh-text: #eae6df;
+  --smh-text-muted: #a6a097;
+  --smh-primary: #5b9bd5;
+  --smh-primary-hover: #73ace0;
+  --smh-accent: #e6b34b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--smh-bg);
+  color: var(--smh-text);
+  font-family: var(--smh-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.smh-mono {
+  font-family: var(--smh-font-mono);
+}
+
+/* 仅对正文容器应用 Heti，不干扰 Naive UI 表单/按钮/表格 */
+.heti.smh-prose {
+  max-width: none;
+  font-family: var(--smh-font-sans);
+  color: var(--smh-text);
+  line-height: 1.75;
+}
+
+.heti.smh-prose p {
+  margin-top: 0.4em;
+  margin-bottom: 0.6em;
+  color: var(--smh-text-muted);
+}
+
+.heti.smh-prose a {
+  color: var(--smh-primary);
+  border-bottom-color: var(--smh-primary);
+}

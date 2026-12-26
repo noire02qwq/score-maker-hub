@@ -1,0 +1,146 @@
+# Score Maker Hub 五容器编排
+#
+# 默认前端端口：947（http://localhost:947）
+# 宿主机端口避开 Windows 12400-13334、muscriptor-gui (8080/18000/8222) 与 duet-gui (14080/19000/9222)。
+# 启动：
+#   powershell -File scripts\services.ps1 up -Mode docker
+# GPU 模式：
+#   powershell -File scripts\services.ps1 up -Mode docker -Gpu
+
+name: score-maker-hub
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    image: score-maker-hub-frontend
+    ports:
+      - "${FRONTEND_PORT:-947}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        GOPROXY: ${GOPROXY:-https://goproxy.cn,direct}
+    image: score-maker-hub-backend
+    ports:
+      - "${BACKEND_PORT:-24000}:8000"
+    environment:
+      HTTP_ADDR: ":8000"
+      STORAGE_MODE: ${STORAGE_MODE:-mysql}
+      MYSQL_DSN: "${MYSQL_USER:-smh}:${MYSQL_PASSWORD:-score_maker_dev}@tcp(mysql:3306)/${MYSQL_DATABASE:-score_maker_hub}?charset=utf8mb4&parseTime=True&loc=Local"
+      DATA_DIR: /data
+      UPLOADS_DIR: /data/uploads
+      OUTPUTS_DIR: /data/outputs
+      MODELS_DIR: /data/models
+      DEFAULT_OUTPUT_DIR: ${DEFAULT_OUTPUT_DIR:-/data/outputs}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-512}
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      RUNTIME_BAND_URL: ${RUNTIME_BAND_URL:-http://runtime-band:8201}
+      RUNTIME_PIANO_URL: ${RUNTIME_PIANO_URL:-http://runtime-piano:8202}
+      HOST_OUTPUT_ROOT: ${HOST_OUTPUT_ROOT:-./data/outputs}
+      HOST_MODELS_ROOT: ${HOST_MODELS_ROOT:-./data/models}
+    volumes:
+      - ${HOST_UPLOADS_ROOT:-./data/uploads}:/data/uploads
+      - ${HOST_OUTPUT_ROOT:-./data/outputs}:/data/outputs
+      - ${HOST_MODELS_ROOT:-./data/models}:/data/models
+    depends_on:
+      mysql:
+        condition: service_healthy
+      runtime-band:
+        condition: service_started
+      runtime-piano:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-24306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-score_maker_root_dev}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-score_maker_hub}
+      MYSQL_USER: ${MYSQL_USER:-smh}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-score_maker_dev}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./backend/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u${MYSQL_USER:-smh}", "-p${MYSQL_PASSWORD:-score_maker_dev}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  runtime-band:
+    build:
+      context: .
+      dockerfile: runtimes/band/Dockerfile
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cu128}
+    image: score-maker-hub-runtime-band
+    ports:
+      - "${RUNTIME_BAND_PORT:-24201}:8201"
+    environment:
+      RUNTIME_ROLE: band
+      RUNTIME_PORT: "8201"
+      DATA_DIR: /data
+      MODELS_DIR: /data/models
+      HF_HOME: /data/hf
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      DEVICE: ${RUNTIME_DEVICE:-auto}
+    volumes:
+      - ${HOST_UPLOADS_ROOT:-./data/uploads}:/data/uploads:ro
+      - ${HOST_OUTPUT_ROOT:-./data/outputs}:/data/outputs
+      - ${HOST_MODELS_ROOT:-./data/models}:/data/models
+      - hf-cache:/data/hf
+    restart: unless-stopped
+
+  runtime-piano:
+    build:
+      context: .
+      dockerfile: runtimes/piano/Dockerfile
+      args:
+        DEVICE: cpu
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+    image: score-maker-hub-runtime-piano
+    ports:
+      - "${RUNTIME_PIANO_PORT:-24202}:8202"
+    environment:
+      RUNTIME_ROLE: piano
+      RUNTIME_PORT: "8202"
+      DATA_DIR: /data
+      MODELS_DIR: /data/models
+      HF_HOME: /data/hf
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      DEVICE: ${RUNTIME_DEVICE:-auto}
+    volumes:
+      - ${HOST_UPLOADS_ROOT:-./data/uploads}:/data/uploads:ro
+      - ${HOST_OUTPUT_ROOT:-./data/outputs}:/data/outputs
+      - ${HOST_MODELS_ROOT:-./data/models}:/data/models
+      - hf-cache:/data/hf
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  hf-cache:
