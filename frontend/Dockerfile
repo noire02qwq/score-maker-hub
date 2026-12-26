@@ -1,12 +1,13 @@
 FROM node:22-alpine AS builder
-ARG NPM_REGISTRY=https://registry.npmmirror.com
+ARG PNPM_REGISTRY=https://registry.npmmirror.com
 
 WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN npm config set registry "${NPM_REGISTRY}" \
-    && npm install --no-audit --no-fund
+RUN npm install -g pnpm@10.34.10 --registry="${PNPM_REGISTRY}" --no-audit --no-fund
+COPY package.json pnpm-lock.yaml* .npmrc* ./
+RUN pnpm config set registry "${PNPM_REGISTRY}" \
+    && pnpm install --frozen-lockfile
 COPY . .
-RUN npm run build
+RUN pnpm run build
 
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
