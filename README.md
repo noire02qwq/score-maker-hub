@@ -1,0 +1,84 @@
+# Score Maker Hub · 聚合扒谱工作台
+
+聚合 **DuET**、**MuScriptor**、**Transkun**、**ByteDance Piano Transcription**、**Aria-AMT** 五大开源钢琴谱与乐队多乐器谱模型的桌面级 Web 工作台。
+
+后端采用 **Go Kratos v2**（统一路由、串行队列、状态机、硬件与 Token 门控、ZIP 导出），前端采用 **Vite + TypeScript + Vue 3 + Naive UI**（明暗双主题、**霞鹜文楷** + **sivan/heti** 中文排版规范），推理层由 **Python + uv** 最小化薄执行器承担。
+
+> 默认前端访问端口：**`947`**（`http://localhost:947`）。
+
+## 架构概览
+
+```mermaid
+flowchart LR
+    U[浏览器 / 下期 Wails] --> FE[frontend 容器<br/>Nginx + Vue3 + NaiveUI<br/>宿主机 :947 → :80]
+    FE -->|/api & SSE 反代| BE[backend 容器<br/>Go Kratos v2<br/>宿主机 :24000 → :8000]
+    BE --> DB[(mysql 容器<br/>MySQL 8.0<br/>宿主机 :24306 → :3306)]
+    BE -->|HTTP / SSE| W1[runtime-band<br/>Python 3.12 + uv + MuScriptor<br/>宿主机 :24201 → :8201]
+    BE -->|HTTP / NDJSON| W2[runtime-piano<br/>Python 3.11 + uv 多隔离 venv<br/>宿主机 :24202 → :8202]
+    BE <--> VOL[(共享卷 /data<br/>uploads / outputs / models)]
+    W1 <--> VOL
+    W2 <--> VOL
+```
+
+## 3 步一键快速启动
+
+前置环境：Docker Desktop（Windows WSL2）。本项目**严禁向 C 盘安装任何全局依赖**，项目缓存自动落盘至仓库 `.cache/`，如需新装缺失工具（如 `uv`）统一目标 `D:\Tools`。
+
+```powershell
+# 1. 复制配置模板（按需填入 HF_TOKEN、自定义输出根等）
+Copy-Item .env.example .env
+
+# 2. 构建 5 容器镜像（CPU 默认；有 NVIDIA GPU 可加 -Gpu）
+powershell -File scripts\services.ps1 build -Gpu
+
+# 3. 一键启动多容器（自动检查 CUDA 与端口就绪）
+powershell -File scripts\services.ps1 up -Mode docker -Gpu
+```
+
+启动完成后打开：**`http://localhost:947`**
+
+## 一键运维脚本（`scripts\services.ps1`）
+
+| 命令 | 说明 |
+| --- | --- |
+| `services.ps1 deps` | 一键安装项目依赖（复用本机 Go/Node，缺失 `uv` 装至 `D:\Tools\uv`，缓存入 `.cache/`） |
+| `services.ps1 cuda` | 检测本机 `nvidia-smi`、Docker GPU 透传与运行时 PyTorch CUDA |
+| `services.ps1 build [-Gpu \| -CpuOnly]` | 构建 5 容器镜像 |
+| `services.ps1 up [-Mode auto\|docker\|local] [-Gpu] [-Build] [-Mock]` | 一键启动全部服务 |
+| `services.ps1 down` | 仅停止 `score-maker-hub`（不影响 `muscriptor-gui`、`duet-gui`） |
+| `services.ps1 restart [-Mode ...] [-Gpu]` | 重启服务 |
+| `services.ps1 status` | 查看容器/进程状态与 `/api/v1/health` |
+| `services.ps1 logs [service] [-Follow]` | 查看日志 |
+| `services.ps1 weights [model\|all\|status] [-Source hf-mirror\|hf]` | 一键预下载/校验本地模型权重至 `data/models/` |
+
+## 支持的五大扒谱模型
+
+| 模型 | 定位 | 鉴权门控 | 硬件建议 | 主要产物 |
+| --- | --- | --- | --- | --- |
+| **MuScriptor** | 多乐器/乐队全曲实时扒谱 | **强依赖 `HF_TOKEN`**（CC BY-NC 4.0 Gated） | `small` CPU 可跑；`medium` 推荐 GPU；`large` 刚需 CUDA | `transcription.mid`, `notes.json`, `beat_grid.json`（可选 MusicXML/PDF） |
+| **DuET** | 钢琴演奏 → 可读五线谱 | 公开可下（CC BY-NC 4.0） | CPU 可跑（较慢），推荐 CUDA | `score.musicxml`, `score.mid`, `review.json`, `notes.json`, `frames.csv` |
+| **Transkun** | 高精度钢琴音频 → MIDI | 无需 HF Token | CPU / CUDA 均可 | `transcription.mid`, `notes.json` |
+| **ByteDance Piano** | 高分辨率钢琴 + 踏板转录 | 无需 HF Token | CPU / CUDA 均可（独立 `numpy<2.0` venv） | `transcription.mid`（含 CC64 踏板）, `notes.json` |
+| **Aria-AMT** | Seq2Seq 鲁棒钢琴转录 | 无需 Gated Token | **强推荐/刚需 CUDA**（支持 `q8` BF16 加速） | `transcription.mid`, `notes.json` |
+
+> **大文件说明**：所有模型权重（`data/models/`）、上传音频（`data/uploads/`）与输出产物（`data/outputs/`）均已在 `.gitignore` 中忽略。可在**设置页**在线管理/下载模型本体，或通过 `scripts\services.ps1 weights all` 在本机开发时一键拉齐。
+
+## 参考项目与致谢
+
+- 本机参考 GUI 项目：`muscriptor-gui`、`duet-gui`（noire02qwq，MIT）
+- 上游模型仓库：[wei-zeng98/DuET](https://github.com/wei-zeng98/DuET)、[muscriptor/muscriptor](https://github.com/muscriptor/muscriptor)、[Yujia-Yan/Transkun](https://github.com/Yujia-Yan/Transkun)、[bytedance/piano_transcription](https://github.com/bytedance/piano_transcription)、[EleutherAI/aria-amt](https://github.com/EleutherAI/aria-amt)
+- 排版与字体：[sivan/heti](https://github.com/sivan/heti)（MIT）、[lxgw/LxgwWenKai](https://github.com/lxgw/LxgwWenKai)（SIL OFL-1.1）
+- 详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+
+## 文档索引
+
+- [OpenSpec 规格总览](./openspec/project.md)
+- [Docker 部署与运维指南](./docs/DEPLOYMENT.md)
+- [模型权重下载与 HF Token 配置](./docs/MODELS.md)
+- [本地开发与 Git 分支规范](./docs/DEVELOPMENT.md)
+
+## 开源许可
+
+本仓库源代码采用 **Apache License 2.0**（见 [LICENSE](./LICENSE)），按参考项目中最严格的宽松代码协议收窄选用（`bytedance/piano_transcription` 与 `EleutherAI/aria-amt` 为 Apache-2.0）。
+
+> **非商业提示**：本仓库不打包任何模型权重。若搭配 **MuScriptor** 或 **DuET** 的官方预训练权重使用，相关权重的许可为 **CC BY-NC 4.0（仅限非商业用途）**，且需自行遵守对应模型页的使用条款。

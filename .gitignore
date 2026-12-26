@@ -1,0 +1,81 @@
+# 环境配置（禁止提交密钥与 Token）
+.env
+.env.local
+.env.*.local
+
+# 大文件、模型权重与运行期产物
+data/models/
+data/uploads/
+data/outputs/
+data/hf/
+data/mysql/
+_wheels/
+!data/.gitkeep
+!data/models/.gitkeep
+!data/uploads/.gitkeep
+!data/outputs/.gitkeep
+
+*.safetensors
+*.pth
+*.pt
+*.ckpt
+*.bin
+*.onnx
+*.gguf
+*.whl
+*.npz
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+
+# 音视频与乐谱产物（仅忽略非测试大文件）
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.ogg
+*.aac
+*.mp4
+*.mid
+*.midi
+*.pdf
+*.musicxml
+
+# 缓存与虚拟环境
+.cache/
+.venv/
+.venv*/
+runtimes/**/.venv/
+runtimes/**/.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.uv/
+
+# 前端构建产物与依赖
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+node_modules/
+dist/
+
+# 后端构建产物
+backend/bin/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+
+# 日志与进程文件
+*.log
+*.pid
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
