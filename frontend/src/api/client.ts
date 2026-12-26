@@ -20,10 +20,17 @@ export function apiUrl(path: string): string {
   return `${resolveApiBase()}${path}`
 }
 
-async function getJson<T>(path: string): Promise<T> {
-  const resp = await fetch(apiUrl(path))
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const resp = await fetch(apiUrl(path), init)
   if (!resp.ok) {
-    throw new Error(`${resp.status} ${resp.statusText}`)
+    let msg = `${resp.status} ${resp.statusText}`
+    try {
+      const body = (await resp.json()) as { error?: string }
+      if (body?.error) msg = body.error
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new Error(msg)
   }
   return (await resp.json()) as T
 }
@@ -67,32 +74,55 @@ export interface ModelSpec {
   disabled_action?: string
 }
 
+export interface CudaSide {
+  available: boolean
+  name?: string
+  driver?: string
+  cuda?: string
+  version?: string
+  build?: string
+  memory_mib?: number
+  reason?: string
+}
+
 export interface CudaInfo {
   available: boolean
   reason?: string
-  host?: {
-    available: boolean
-    name?: string
-    driver?: string
-    cuda?: string
-    memory_mib?: number
-    reason?: string
-  }
-  torch?: {
-    available: boolean
-    version?: string
-    build?: string
-    reason?: string
-  }
+  host?: CudaSide
+  torch?: CudaSide
+}
+
+export interface CudaProbeResponse extends CudaInfo {
+  download_links?: Record<string, string>
 }
 
 export interface CapabilitiesResponse {
   cuda: CudaInfo
+  download_links?: Record<string, string>
   hf_token_configured: boolean
   default_output_dir: string
   host_output_root: string
   host_models_root: string
   models: ModelSpec[]
+}
+
+export interface SettingsResponse {
+  theme: string
+  hf_token_configured: boolean
+  hf_token_masked: string
+  hf_endpoint: string
+  default_output_dir: string
+  output_dir_writable: boolean
+  host_output_root: string
+  host_models_root: string
+}
+
+export interface UpdateSettingsPayload {
+  theme?: string
+  hf_token?: string
+  clear_hf_token?: boolean
+  hf_endpoint?: string
+  default_output_dir?: string
 }
 
 export interface WeightStatus {
@@ -108,9 +138,14 @@ export interface WeightStatus {
   mirror_url: string
   gate_page_url?: string
   local_path: string
-  status: 'ready' | 'missing' | 'builtin'
+  status: 'ready' | 'missing' | 'builtin' | 'downloading' | 'error'
   present_files: number
   total_bytes: number
+  downloaded_bytes?: number
+  expected_bytes?: number
+  percent?: number
+  active_file?: string
+  download_error?: string
 }
 
 export interface WeightsResponse {
@@ -119,6 +154,34 @@ export interface WeightsResponse {
   weights: WeightStatus[]
 }
 
-export const fetchHealth = () => getJson<HealthResponse>('/api/v1/health')
-export const fetchCapabilities = () => getJson<CapabilitiesResponse>('/api/v1/system/capabilities')
-export const fetchModelWeights = () => getJson<WeightsResponse>('/api/v1/models/weights')
+export const fetchHealth = () => requestJson<HealthResponse>('/api/v1/health')
+export const fetchCapabilities = () => requestJson<CapabilitiesResponse>('/api/v1/system/capabilities')
+export const probeCudaApi = () =>
+  requestJson<CudaProbeResponse>('/api/v1/system/cuda/probe', { method: 'POST' })
+export const fetchSettings = () => requestJson<SettingsResponse>('/api/v1/settings')
+export const updateSettings = (payload: UpdateSettingsPayload) =>
+  requestJson<SettingsResponse>('/api/v1/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+export const fetchModelWeights = () => requestJson<WeightsResponse>('/api/v1/models/weights')
+export const startWeightDownload = (id: string, source: 'hf-mirror' | 'hf') =>
+  requestJson<{ id: string; started: boolean; source: string }>(`/api/v1/models/weights/${id}/download`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source }),
+  })
+export const cancelWeightDownload = (id: string) =>
+  requestJson<{ id: string; cancelled: boolean }>(`/api/v1/models/weights/${id}/cancel`, {
+    method: 'POST',
+  })
+export const startDownloadAllWeights = (source: 'hf-mirror' | 'hf') =>
+  requestJson<{ source: string; started: string[]; skipped: Array<{ id: string; reason: string }> }>(
+    '/api/v1/models/weights/download-all',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source }),
+    },
+  )
