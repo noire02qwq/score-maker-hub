@@ -11,11 +11,11 @@ type TaskEvent struct {
 	Status          TaskStatus     `json:"status,omitempty"`
 	Progress        int            `json:"progress,omitempty"`
 	Stage           string         `json:"stage,omitempty"`
-	Index           int            `json:"index,omitempty"`
+	Index           int            `json:"index"`
 	Pitch           int            `json:"pitch,omitempty"`
-	StartTime       float64        `json:"start_time,omitempty"`
+	StartTime       float64        `json:"start_time"`
 	EndTime         float64        `json:"end_time,omitempty"`
-	StartEventIndex int            `json:"start_event_index,omitempty"`
+	StartEventIndex int            `json:"start_event_index"`
 	Instrument      string         `json:"instrument,omitempty"`
 	BeatGrid        map[string]any `json:"beat_grid,omitempty"`
 	Error           string         `json:"error,omitempty"`
