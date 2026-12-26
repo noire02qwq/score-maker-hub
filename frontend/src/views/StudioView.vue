@@ -1,21 +1,32 @@
 <script setup lang="ts">
-import { HomeOutline } from '@vicons/ionicons5'
+import { HomeOutline, SettingsOutline } from '@vicons/ionicons5'
 import { NButton, NCard, NGrid, NGi, NIcon, NSpace, NTabPane, NTabs, NTag } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { fetchCapabilities, type ModelSpec } from '../api/client'
+import { useSettingsStore } from '../stores/settings'
 
 const router = useRouter()
+const settingsStore = useSettingsStore()
 const activeTab = ref('config')
-const models = ref<ModelSpec[]>([])
 
-onMounted(async () => {
-  try {
-    const caps = await fetchCapabilities()
-    models.value = caps.models
-  } catch {
-    models.value = []
+function goToGate(action?: string) {
+  if (action === 'settings_hf') {
+    void router.push({ name: 'settings', hash: '#hf-token' })
+  } else if (action === 'settings_cuda') {
+    void router.push({ name: 'settings', hash: '#cuda' })
+  } else {
+    void router.push({ name: 'settings', hash: '#weights' })
   }
+}
+
+function modelWeightsReady(modelId: string): boolean {
+  const list = settingsStore.weights.filter((w) => w.model_id === modelId)
+  if (list.length === 0) return false
+  return list.some((w) => w.status === 'ready' || w.status === 'builtin')
+}
+
+onMounted(() => {
+  void settingsStore.loadAll()
 })
 </script>
 
@@ -43,19 +54,43 @@ onMounted(async () => {
             </p>
           </div>
           <NGrid :cols="2" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
-            <NGi v-for="m in models" :key="m.id" span="2 m:1">
-              <NCard size="small" :title="m.display_name">
+            <NGi v-for="m in settingsStore.models" :key="m.id" span="2 m:1">
+              <NCard
+                size="small"
+                :title="m.display_name"
+                :style="!m.available ? 'opacity: 0.78' : undefined"
+              >
                 <template #header-extra>
-                  <NTag :type="m.available ? 'success' : 'warning'" size="small">
-                    {{ m.available ? (m.category === 'band' ? '乐队多乐器' : '钢琴谱') : '受限' }}
-                  </NTag>
+                  <NSpace :size="6">
+                    <NTag
+                      v-if="m.available"
+                      :type="modelWeightsReady(m.id) ? 'success' : 'warning'"
+                      size="small"
+                    >
+                      {{ modelWeightsReady(m.id) ? '权重就绪' : '待下载权重' }}
+                    </NTag>
+                    <NTag :type="m.available ? 'info' : 'error'" size="small">
+                      {{ m.available ? (m.category === 'band' ? '乐队多乐器' : '钢琴谱') : '已锁定' }}
+                    </NTag>
+                  </NSpace>
                 </template>
                 <div class="heti smh-prose">
                   <p>{{ m.description }}</p>
                 </div>
-                <NTag v-if="!m.available" type="error" size="small">
-                  {{ m.disabled_reason }}
-                </NTag>
+                <NSpace v-if="!m.available" align="center" justify="space-between" style="margin-top: 8px">
+                  <NTag type="error" size="small">
+                    {{ m.disabled_reason }}
+                  </NTag>
+                  <NButton size="small" type="primary" quaternary @click="goToGate(m.disabled_action)">
+                    <template #icon><NIcon><SettingsOutline /></NIcon></template>
+                    前往设置配置
+                  </NButton>
+                </NSpace>
+                <NSpace v-else-if="!modelWeightsReady(m.id)" justify="end" style="margin-top: 8px">
+                  <NButton size="small" quaternary type="primary" @click="goToGate('settings_weights')">
+                    前往设置下载模型
+                  </NButton>
+                </NSpace>
               </NCard>
             </NGi>
           </NGrid>

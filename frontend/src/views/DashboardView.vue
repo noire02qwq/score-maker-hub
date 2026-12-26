@@ -1,19 +1,15 @@
 <script setup lang="ts">
-import { MusicalNotesOutline } from '@vicons/ionicons5'
-import { NButton, NCard, NGrid, NGi, NIcon, NStatistic, NTag, NSpace } from 'naive-ui'
-import { onMounted, ref } from 'vue'
+import { MusicalNotesOutline, SettingsOutline } from '@vicons/ionicons5'
+import { NButton, NCard, NGrid, NGi, NIcon, NSpace, NStatistic, NTag } from 'naive-ui'
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { fetchCapabilities, type CapabilitiesResponse } from '../api/client'
+import { useSettingsStore } from '../stores/settings'
 
 const router = useRouter()
-const caps = ref<CapabilitiesResponse | null>(null)
+const settingsStore = useSettingsStore()
 
-onMounted(async () => {
-  try {
-    caps.value = await fetchCapabilities()
-  } catch {
-    caps.value = null
-  }
+onMounted(() => {
+  void settingsStore.loadAll()
 })
 </script>
 
@@ -63,12 +59,21 @@ onMounted(async () => {
     </NGrid>
 
     <NCard title="环境与模型就绪状态">
+      <template #header-extra>
+        <NButton size="small" quaternary type="primary" @click="router.push({ name: 'settings' })">
+          <template #icon><NIcon><SettingsOutline /></NIcon></template>
+          进入设置
+        </NButton>
+      </template>
       <NSpace :size="10" wrap>
-        <NTag :type="caps?.cuda.available ? 'success' : 'warning'">
-          CUDA：{{ caps?.cuda.available ? '可用' : '未就绪（可在设置页检测）' }}
+        <NTag :type="settingsStore.cudaAvailable ? 'success' : 'warning'">
+          CUDA：{{ settingsStore.cudaAvailable ? '联合校验通过' : '未就绪（点击设置检测）' }}
         </NTag>
-        <NTag :type="caps?.hf_token_configured ? 'success' : 'warning'">
-          HF Token：{{ caps?.hf_token_configured ? '已配置' : '未配置（MuScriptor 受限）' }}
+        <NTag :type="settingsStore.hfTokenConfigured ? 'success' : 'warning'">
+          HF Token：{{ settingsStore.hfTokenConfigured ? '已配置' : '未配置（MuScriptor 受限）' }}
+        </NTag>
+        <NTag :type="settingsStore.readyWeightsCount > 0 ? 'success' : 'default'">
+          模型权重：{{ settingsStore.readyWeightsCount }} / {{ settingsStore.weights.length || 7 }} 就绪
         </NTag>
         <NTag type="info"> 默认端口：<span class="smh-mono">947</span> </NTag>
       </NSpace>

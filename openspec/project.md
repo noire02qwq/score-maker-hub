@@ -44,7 +44,7 @@ flowchart LR
 
 ## 5. 环境红线、工程纪律与许可收窄
 
-1. **严禁向 C 盘安装任何全局依赖**：复用本机 Go（`D:\dev\go`）、Node/npm、Docker、Conda；项目缓存落入 `.cache/`，缺失的全局工具（如 `uv`）统一装入 `D:\Tools`。
+1. **严禁向 C 盘安装任何全局依赖**：复用本机 Go（`D:\dev\go`）、Node/pnpm、Docker、Conda；项目缓存落入 `.cache/`，缺失的全局工具（如 `pnpm`、`uv`）统一装入 `D:\Tools`。
 2. **大文件忽略**：模型权重、上传音频、输出产物与缓存均由 `.gitignore` 忽略，禁止入库。
 3. **开源许可收窄**：源码统一采用 **Apache License 2.0**（对齐 `bytedance/piano_transcription`、`EleutherAI/aria-amt`）。`MuseScore 4`（GPL-3.0）仅作为外部 CLI 子进程调用。`MuScriptor`、`DuET` 官方权重为 **CC BY-NC 4.0**（非商用），不随仓库分发。
 4. **整体规格同步**：除分模块 `openspec/specs/` 外，每阶段必须同步维护面向人类阅读的整体规格书 [docs/SPEC.md](../docs/SPEC.md) 与架构边界文档 [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)。

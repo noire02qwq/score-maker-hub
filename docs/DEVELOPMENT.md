@@ -3,9 +3,9 @@
 ## 1. 环境红线
 
 - **严禁向 C 盘安装任何全局依赖**。
-- 复用本机已有工具：Go（`D:\dev\go`）、Node/npm、Docker、Conda Python。
-- 仓库内缓存隔离：`.cache/npm`、`.cache/uv`、`.cache/run`。
-- 若本机缺失 `uv` 等全局 CLI，`scripts/services.ps1` 统一安装至 `D:\Tools\uv`。
+- 复用本机已有工具：Go（`D:\dev\go`）、Node / pnpm、Docker、Conda Python。
+- 仓库内缓存隔离：`.cache/pnpm-store`、`.cache/uv`、`.cache/run`。
+- 若本机缺失 `pnpm` / `uv` 等全局 CLI，`scripts/services.ps1` 统一安装至 `D:\Tools`。
 
 ## 2. TDD 红-绿-重构（Red-Green-Refactor）开发纪律
 
@@ -17,7 +17,7 @@
 
 常用测试命令：
 - **Go 后端**：`Set-Location backend; go test -v ./...`
-- **Vue/TS 前端**：`Set-Location frontend; npm test`（Vitest）及 `npm run build`（`vue-tsc --noEmit && vite build`）
+- **Vue/TS 前端**：`Set-Location frontend; pnpm test`（Vitest）及 `pnpm build`（`vue-tsc --noEmit && vite build`）
 - **Python 运行时**：`pytest` / `python -m unittest`
 
 ## 3. 及时分批提交（Atomic Batched Commits）

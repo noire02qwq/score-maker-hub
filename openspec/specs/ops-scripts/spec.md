@@ -6,7 +6,7 @@
 
 | 命令 | 行为 |
 | --- | --- |
-| `deps` | 复用本机 Go/Node/Docker；缺失 `uv` 自动装入 `D:\Tools\uv`；缓存定向 `.cache/`；执行前端 `npm install`、后端 `go mod download`、运行时 `uv` 同步 |
+| `deps` | 复用本机 Go/Node/Docker；缺失 `pnpm`/`uv` 自动装入 `D:\Tools`；缓存定向 `.cache/`；执行前端 `pnpm install`、后端 `go mod download`、运行时 `uv` 同步 |
 | `cuda` | 输出本机 `nvidia-smi`、Docker GPU 探针结果与运行时 PyTorch CUDA 校验 |
 | `build [-Gpu \| -CpuOnly]` | 构建 5 容器镜像（支持国内源加速） |
 | `up [-Mode auto\|docker\|local] [-Gpu] [-Build] [-Mock]` | `-Gpu` 通过双校验才叠加 `docker-compose.gpu.yml`；启动后轮询就绪并打印 `http://localhost:947` |

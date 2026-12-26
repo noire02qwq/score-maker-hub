@@ -30,6 +30,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\lib\Common.ps1"
+. "$PSScriptRoot\lib\Pnpm.ps1"
 . "$PSScriptRoot\lib\Uv.ps1"
 . "$PSScriptRoot\lib\Cuda.ps1"
 . "$PSScriptRoot\lib\Docker.ps1"
@@ -40,7 +41,7 @@ function Show-Help {
 Score Maker Hub 统一运维入口 (默认前端端口: 947)
 
 命令:
-  deps                                    安装项目依赖（复用本机 Go/Node，缺失 uv 装至 D:\Tools\uv）
+  deps                                    安装项目依赖（复用本机 Go/Node，缺失 pnpm/uv 装至 D:\Tools）
   cuda                                    检测本机 nvidia-smi 与 Docker GPU 透传
   build [-Gpu | -CpuOnly]                 构建 5 容器镜像
   up [-Mode auto|docker|local] [-Gpu] [-Build] [-Mock]
@@ -82,13 +83,12 @@ function Invoke-Deps {
     Use-ProjectCaches
     Import-ProjectEnv
 
-    $npm = Get-NpmCmd
-    if (-not $npm) { throw "未检测到 npm，请先安装 Node.js 至 D:\Tools\nodejs" }
-    Write-Host "[1/3] 前端依赖: npm install -> frontend/node_modules" -ForegroundColor Cyan
+    $pnpm = Ensure-Pnpm
+    Write-Host "[1/3] 前端依赖: pnpm install -> frontend/node_modules (store: $env:PNPM_STORE_DIR)" -ForegroundColor Cyan
     Push-Location (Join-Path $script:RepoRoot "frontend")
     try {
-        & $npm install --cache $env:NPM_CONFIG_CACHE --no-audit --no-fund
-        if ($LASTEXITCODE -ne 0) { throw "npm install 失败" }
+        & $pnpm install --store-dir $env:PNPM_STORE_DIR
+        if ($LASTEXITCODE -ne 0) { throw "pnpm install 失败" }
     } finally {
         Pop-Location
     }
@@ -154,9 +154,9 @@ function Invoke-Up {
 
     # Local mode (Mock uses memory store, zero Docker/MySQL dependency)
     $go = Get-GoExe
-    $npm = Get-NpmCmd
-    if (-not $go -or -not $npm) {
-        throw "本地模式需要 go 与 npm"
+    $pnpm = Ensure-Pnpm
+    if (-not $go -or -not $pnpm) {
+        throw "本地模式需要 go 与 pnpm"
     }
     $runDir = Join-Path $script:RepoRoot ".cache\run"
     New-Item -ItemType Directory -Force -Path $runDir | Out-Null
@@ -184,7 +184,7 @@ function Invoke-Up {
         -PassThru -WindowStyle Hidden
     Set-Content -LiteralPath (Join-Path $runDir "backend.pid") -Value $beProc.Id -Encoding ascii
 
-    $feProc = Start-Process -FilePath $npm -ArgumentList @("run", "dev") `
+    $feProc = Start-Process -FilePath $pnpm -ArgumentList @("run", "dev") `
         -WorkingDirectory (Join-Path $script:RepoRoot "frontend") `
         -RedirectStandardOutput (Join-Path $runDir "frontend.log") `
         -RedirectStandardError (Join-Path $runDir "frontend.err.log") `
