@@ -277,3 +277,80 @@ export const deleteTaskApi = (id: string, deleteFiles: boolean) =>
     `/api/v1/tasks/${id}?delete_files=${deleteFiles ? 'true' : 'false'}`,
     { method: 'DELETE' },
   )
+
+export interface InstrumentItem {
+  id: string
+  label: string
+}
+
+export interface InstrumentGroup {
+  name: string
+  items: InstrumentItem[]
+}
+
+export interface BeatGrid {
+  bpm?: number
+  beats_per_bar?: number
+  steady?: boolean
+}
+
+export interface TaskLiveNote {
+  index: number
+  instrument: string
+  pitch: number
+  start: number
+  end: number
+}
+
+export interface TaskEvent {
+  type: 'status' | 'progress' | 'note_start' | 'note_end' | 'beat_grid' | 'complete' | 'error'
+  task_id: string
+  status?: TaskStatus
+  progress?: number
+  stage?: string
+  index?: number
+  pitch?: number
+  start_time?: number
+  end_time?: number
+  start_event_index?: number
+  instrument?: string
+  beat_grid?: BeatGrid
+  error?: string
+  timestamp: string
+}
+
+export const fetchTaskById = (id: string) => requestJson<Task>(`/api/v1/tasks/${id}`)
+
+export const fetchMuScriptorInstruments = () =>
+  requestJson<{ groups: InstrumentGroup[] }>('/api/v1/models/muscriptor/instruments')
+
+export const uploadTaskDraft = (file: File, modelId: string, outputParentDir: string, name?: string) => {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('model_id', modelId)
+  if (outputParentDir.trim()) form.append('output_parent_dir', outputParentDir.trim())
+  if (name?.trim()) form.append('name', name.trim())
+  return requestJson<Task>('/api/v1/tasks', {
+    method: 'POST',
+    body: form,
+  })
+}
+
+export function subscribeTaskEvents(
+  taskId: string,
+  onEvent: (ev: TaskEvent) => void,
+  onError?: () => void,
+): () => void {
+  const es = new EventSource(apiUrl(`/api/v1/tasks/${taskId}/events`))
+  es.onmessage = (msg) => {
+    try {
+      onEvent(JSON.parse(msg.data) as TaskEvent)
+    } catch {
+      // ignore malformed frame
+    }
+  }
+  es.onerror = () => {
+    onError?.()
+  }
+  return () => es.close()
+}
