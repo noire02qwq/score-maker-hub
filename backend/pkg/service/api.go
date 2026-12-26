@@ -50,6 +50,7 @@ func (a *API) Register(srv *khttp.Server) {
 	r.POST("/system/cuda/probe", a.handleCudaProbe)
 	r.GET("/settings", a.handleGetSettings)
 	r.PUT("/settings", a.handleUpdateSettings)
+	r.GET("/models/muscriptor/instruments", a.handleMuScriptorInstruments)
 	r.GET("/models/weights", a.handleWeights)
 	r.POST("/models/weights/download-all", a.handleDownloadAllWeights)
 	r.POST("/models/weights/{id}/download", a.handleDownloadWeight)
@@ -61,6 +62,7 @@ func (a *API) Register(srv *khttp.Server) {
 	r.DELETE("/tasks/{id}", a.handleDeleteTask)
 	r.POST("/tasks/{id}/start", a.handleStartTask)
 	r.POST("/tasks/{id}/stop", a.handleStopTask)
+	r.GET("/tasks/{id}/events", a.handleTaskEventsSSE)
 	r.PUT("/queue/reorder", a.handleReorderQueue)
 }
 

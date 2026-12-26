@@ -54,6 +54,7 @@
 上方固定 3 个 Tab：**配置 / 编写 / 预览**；**三个子页均提供「回主页」按钮**。
 1. **配置**：选择 5 大模型（实时应用 Token / CUDA 门控与权重提示）；上传音频（DuET 额外支持 `.mid/.midi`），**任务名自动取文件名去后缀**；设置输出目录父路径（留空则取全局默认路径）。
 2. **编写**：渲染对应模型专属参数与特色功能（如 MuScriptor 大小版切换、乐器约束、**SSE 实时音符块轨 Canvas**）；点击「开始运行」进入全局串行队列；退出页面后端仍继续后台串行运行。
+   - **已落地 API（M3）**：`GET /api/v1/models/muscriptor/instruments`、`GET /api/v1/tasks/{id}/events`（SSE 实时流 + 断线重连历史回放）、`POST /internal/execute`、`POST /internal/cancel/{task_id}`、`POST /internal/engrave-pdf`。
 3. **预览**：左侧为本次产物**递归文件树**；顶部提供**导出成果 ZIP** 按钮；右侧支持 MIDI 音频播放 + 同步钢琴卷帘（点击试听单音）、PDF 阅读器、OSMD 五线谱、原音频播放器、JSON/CSV 文本预览。
 
 ### 3.4 任务管理（`/manage`）

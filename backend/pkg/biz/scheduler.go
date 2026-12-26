@@ -35,12 +35,21 @@ type TaskExecutor interface {
 	Execute(ctx context.Context, task *Task, onProgress func(progress int, stage string)) error
 }
 
-// MockExecutor 用于 M2 阶段串行队列/停止/预览联调的可取消模拟执行器。
+// StreamingExecutor 支持向 EventHub 推送实时音符/节拍事件。
+type StreamingExecutor interface {
+	ExecuteStream(ctx context.Context, task *Task, onProgress func(progress int, stage string), onEvent func(ev TaskEvent)) error
+}
+
+// MockExecutor 用于联调的可取消模拟执行器（MuScriptor 会推送示例实时音符块）。
 type MockExecutor struct {
 	StepDelay time.Duration
 }
 
 func (m *MockExecutor) Execute(ctx context.Context, task *Task, onProgress func(progress int, stage string)) error {
+	return m.ExecuteStream(ctx, task, onProgress, nil)
+}
+
+func (m *MockExecutor) ExecuteStream(ctx context.Context, task *Task, onProgress func(progress int, stage string), onEvent func(ev TaskEvent)) error {
 	delay := m.StepDelay
 	if delay <= 0 {
 		delay = 350 * time.Millisecond
@@ -54,14 +63,63 @@ func (m *MockExecutor) Execute(ctx context.Context, task *Task, onProgress func(
 		{80, "整理音符事件与元数据"},
 		{100, "写入产物报告"},
 	}
-	for _, s := range steps {
+
+	// 若为 MuScriptor，先推送模拟实时音符块与节拍网格
+	if task.ModelID == ModelMuScriptor && onEvent != nil {
+		onEvent(TaskEvent{
+			Type: "beat_grid",
+			BeatGrid: map[string]any{
+				"bpm":           120,
+				"beats_per_bar": 4,
+				"steady":        true,
+			},
+		})
+	}
+
+	sampleNotes := []struct {
+		pitch int
+		start float64
+		end   float64
+		inst  string
+	}{
+		{60, 0.0, 0.5, "acoustic_grand_piano"},
+		{64, 0.25, 0.75, "acoustic_grand_piano"},
+		{67, 0.5, 1.0, "acoustic_grand_piano"},
+		{48, 0.0, 1.0, "electric_bass"},
+		{72, 1.0, 1.5, "acoustic_grand_piano"},
+		{67, 1.25, 1.75, "clean_electric_guitar"},
+		{36, 0.0, 0.25, "drums"},
+		{38, 0.5, 0.75, "drums"},
+	}
+
+	noteIdx := 0
+	for si, s := range steps {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(delay):
 			onProgress(s.p, s.stage)
+			if task.ModelID == ModelMuScriptor && onEvent != nil && si < 3 {
+				for k := 0; k < 2 && noteIdx < len(sampleNotes); k++ {
+					n := sampleNotes[noteIdx]
+					onEvent(TaskEvent{
+						Type:       "note_start",
+						Index:      noteIdx,
+						Pitch:      n.pitch,
+						StartTime:  n.start + float64(si)*1.2,
+						Instrument: n.inst,
+					})
+					onEvent(TaskEvent{
+						Type:            "note_end",
+						StartEventIndex: noteIdx,
+						EndTime:         n.end + float64(si)*1.2,
+					})
+					noteIdx++
+				}
+			}
 		}
 	}
+
 	if task.OutputDir != "" {
 		if err := os.MkdirAll(task.OutputDir, 0o755); err == nil {
 			report := map[string]any{
@@ -82,6 +140,7 @@ func (m *MockExecutor) Execute(ctx context.Context, task *Task, onProgress func(
 type Scheduler struct {
 	store       TaskStore
 	exec        TaskExecutor
+	events      *EventHub
 	outputsRoot string
 
 	mu            sync.Mutex
@@ -98,8 +157,19 @@ func NewScheduler(store TaskStore, exec TaskExecutor, outputsRoot string) *Sched
 	return &Scheduler{
 		store:       store,
 		exec:        exec,
+		events:      NewEventHub(),
 		outputsRoot: outputsRoot,
 	}
+}
+
+func (s *Scheduler) SetEventHub(hub *EventHub) {
+	if hub != nil {
+		s.events = hub
+	}
+}
+
+func (s *Scheduler) Events() *EventHub {
+	return s.events
 }
 
 func (s *Scheduler) Recover(ctx context.Context) (int, error) {
@@ -127,6 +197,8 @@ func (s *Scheduler) Enqueue(ctx context.Context, id string) error {
 	if err := s.store.Update(ctx, t); err != nil {
 		return err
 	}
+	s.events.Clear(id)
+	s.events.Publish(id, TaskEvent{Type: "status", Status: TaskStatusQueued, Progress: 0, Stage: t.StageText})
 	s.triggerNext()
 	return nil
 }
@@ -146,7 +218,11 @@ func (s *Scheduler) Stop(ctx context.Context, id string) error {
 		t.QueueOrder = nil
 		t.Progress = 0
 		t.StageText = "已停止并退回配置中"
-		return s.store.Update(ctx, t)
+		if err := s.store.Update(ctx, t); err != nil {
+			return err
+		}
+		s.events.Publish(id, TaskEvent{Type: "status", Status: TaskStatusDraft, Progress: 0, Stage: t.StageText})
+		return nil
 
 	case TaskStatusRunning:
 		s.mu.Lock()
@@ -157,7 +233,6 @@ func (s *Scheduler) Stop(ctx context.Context, id string) error {
 			cancel()
 			return nil
 		}
-		// Fallback if not actively tracked in memory
 		t.Status = TaskStatusDraft
 		t.QueueOrder = nil
 		t.Progress = 0
@@ -165,6 +240,7 @@ func (s *Scheduler) Stop(ctx context.Context, id string) error {
 		if err := s.store.Update(ctx, t); err != nil {
 			return err
 		}
+		s.events.Publish(id, TaskEvent{Type: "status", Status: TaskStatusDraft, Progress: 0, Stage: t.StageText})
 		s.triggerNext()
 		return nil
 
@@ -186,6 +262,7 @@ func (s *Scheduler) Delete(ctx context.Context, id string, deleteFiles bool) err
 			return err
 		}
 	}
+	s.events.Clear(id)
 	return s.store.Delete(ctx, id)
 }
 
@@ -240,6 +317,7 @@ func (s *Scheduler) triggerNext() {
 	s.wg.Add(1)
 	s.mu.Unlock()
 
+	s.events.Publish(next.ID, TaskEvent{Type: "status", Status: TaskStatusRunning, Progress: 0, Stage: next.StageText})
 	go s.runTask(runCtx, next)
 }
 
@@ -256,9 +334,28 @@ func (s *Scheduler) runTask(ctx context.Context, task *Task) {
 			cur.StageText = stage
 			_ = s.store.Update(context.Background(), cur)
 		}
+		s.events.Publish(task.ID, TaskEvent{
+			Type:     "progress",
+			Status:   TaskStatusRunning,
+			Progress: progress,
+			Stage:    stage,
+		})
 	}
 
-	err := s.exec.Execute(ctx, task, onProgress)
+	onEvent := func(ev TaskEvent) {
+		if ctx.Err() != nil {
+			return
+		}
+		s.events.Publish(task.ID, ev)
+	}
+
+	var err error
+	if se, ok := s.exec.(StreamingExecutor); ok {
+		err = se.ExecuteStream(ctx, task, onProgress, onEvent)
+	} else {
+		err = s.exec.Execute(ctx, task, onProgress)
+	}
+
 	bg := context.Background()
 	cur, getErr := s.store.Get(bg, task.ID)
 	if getErr == nil {
@@ -268,6 +365,7 @@ func (s *Scheduler) runTask(ctx context.Context, task *Task) {
 			cur.Progress = 0
 			cur.StageText = "已停止并退回配置中"
 			cur.ErrorMessage = ""
+			s.events.Publish(task.ID, TaskEvent{Type: "status", Status: TaskStatusDraft, Progress: 0, Stage: cur.StageText})
 		} else if err != nil {
 			fin := time.Now()
 			dur := time.Since(start).Milliseconds()
@@ -277,6 +375,7 @@ func (s *Scheduler) runTask(ctx context.Context, task *Task) {
 			cur.StageText = "运行失败"
 			cur.FinishedAt = &fin
 			cur.DurationMs = &dur
+			s.events.Publish(task.ID, TaskEvent{Type: "error", Status: TaskStatusFailed, Stage: cur.StageText, Error: cur.ErrorMessage})
 		} else {
 			fin := time.Now()
 			dur := time.Since(start).Milliseconds()
@@ -286,6 +385,7 @@ func (s *Scheduler) runTask(ctx context.Context, task *Task) {
 			cur.StageText = "已完成"
 			cur.FinishedAt = &fin
 			cur.DurationMs = &dur
+			s.events.Publish(task.ID, TaskEvent{Type: "complete", Status: TaskStatusCompleted, Progress: 100, Stage: cur.StageText})
 		}
 		_ = s.store.Update(bg, cur)
 	}

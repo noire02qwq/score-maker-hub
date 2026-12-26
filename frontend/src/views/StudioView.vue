@@ -1,50 +1,208 @@
 <script setup lang="ts">
-import { HomeOutline, SettingsOutline } from '@vicons/ionicons5'
-import { NButton, NCard, NGrid, NGi, NIcon, NSpace, NTabPane, NTabs, NTag } from 'naive-ui'
-import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import {
+  AddOutline,
+  CloudUploadOutline,
+  HomeOutline,
+  PlayOutline,
+  SettingsOutline,
+  StopOutline,
+} from '@vicons/ionicons5'
+import {
+  NAlert,
+  NButton,
+  NCard,
+  NGrid,
+  NGi,
+  NIcon,
+  NInput,
+  NProgress,
+  NSpace,
+  NTabPane,
+  NTabs,
+  NTag,
+  NUpload,
+  NUploadDragger,
+  useMessage,
+  type UploadFileInfo,
+} from 'naive-ui'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { ModelSpec } from '../api/client'
+import LiveNoteTrack from '../components/live/LiveNoteTrack.vue'
+import AriaForm from '../components/model-forms/AriaForm.vue'
+import ByteDanceForm from '../components/model-forms/ByteDanceForm.vue'
+import DuETForm from '../components/model-forms/DuETForm.vue'
+import MuScriptorForm from '../components/model-forms/MuScriptorForm.vue'
+import TranskunForm from '../components/model-forms/TranskunForm.vue'
 import { useSettingsStore } from '../stores/settings'
+import { useStudioStore } from '../stores/studio'
 
+const route = useRoute()
 const router = useRouter()
+const message = useMessage()
 const settingsStore = useSettingsStore()
-const activeTab = ref('config')
+const studioStore = useStudioStore()
+
+const activeTab = ref(String(route.query.tab || 'config'))
+const selectedFile = ref<File | null>(null)
+const uploading = ref(false)
+const starting = ref(false)
+
+const acceptExts = computed(() => {
+  const m = settingsStore.models.find((x) => x.id === studioStore.modelId)
+  return m ? m.accepted_exts.join(',') : '.wav,.mp3,.flac,.ogg,.m4a'
+})
+
+const derivedTaskName = computed(() => {
+  if (studioStore.currentTask?.name) return studioStore.currentTask.name
+  if (!selectedFile.value) return ''
+  const raw = selectedFile.value.name
+  const dot = raw.lastIndexOf('.')
+  return dot > 0 ? raw.slice(0, dot) : raw
+})
+
+function selectModel(m: ModelSpec) {
+  if (!m.available) {
+    message.warning(m.disabled_reason || '该模型当前不可用')
+    return
+  }
+  if (studioStore.isBusy) return
+  studioStore.modelId = m.id
+  studioStore.modelConfig = {}
+}
 
 function goToGate(action?: string) {
-  if (action === 'settings_hf') {
-    void router.push({ name: 'settings', hash: '#hf-token' })
-  } else if (action === 'settings_cuda') {
-    void router.push({ name: 'settings', hash: '#cuda' })
-  } else {
-    void router.push({ name: 'settings', hash: '#weights' })
-  }
+  if (action === 'settings_hf') void router.push({ name: 'settings', hash: '#hf-token' })
+  else if (action === 'settings_cuda') void router.push({ name: 'settings', hash: '#cuda' })
+  else void router.push({ name: 'settings', hash: '#weights' })
 }
 
 function modelWeightsReady(modelId: string): boolean {
   const list = settingsStore.weights.filter((w) => w.model_id === modelId)
-  if (list.length === 0) return false
   return list.some((w) => w.status === 'ready' || w.status === 'builtin')
 }
 
-onMounted(() => {
-  void settingsStore.loadAll()
+function handleFileChange(data: { file: UploadFileInfo }) {
+  if (data.file.file) {
+    selectedFile.value = data.file.file
+  }
+}
+
+async function handleCreateDraftAndNext() {
+  if (!selectedFile.value && !studioStore.currentTask) {
+    message.warning('请先上传音频文件（DuET 亦支持 .mid/.midi）')
+    return
+  }
+  if (selectedFile.value) {
+    uploading.value = true
+    try {
+      await studioStore.uploadAndCreateDraft(
+        selectedFile.value,
+        studioStore.modelId,
+        studioStore.outputParentDir,
+      )
+      selectedFile.value = null
+      activeTab.value = 'compose'
+      message.success(`已创建配置任务：${studioStore.currentTask?.name}`)
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '创建任务失败')
+    } finally {
+      uploading.value = false
+    }
+    return
+  }
+  activeTab.value = 'compose'
+}
+
+async function handleStartRun() {
+  starting.value = true
+  try {
+    await studioStore.startRun()
+    message.success('任务已加入全局串行队列，离开本页仍会在后台运行')
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : '启动运行失败')
+  } finally {
+    starting.value = false
+  }
+}
+
+async function handleStopRun() {
+  try {
+    await studioStore.stopRun()
+    message.info('任务已停止并退回配置中')
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : '停止失败')
+  }
+}
+
+function handleNewTask() {
+  selectedFile.value = null
+  studioStore.resetDraft('duet')
+  activeTab.value = 'config'
+  void router.replace({ name: 'studio' })
+}
+
+watch(
+  () => [route.query.task, route.query.tab],
+  async ([taskId, tab]) => {
+    if (typeof tab === 'string' && tab) activeTab.value = tab
+    if (typeof taskId === 'string' && taskId && taskId !== studioStore.currentTask?.id) {
+      try {
+        await studioStore.loadTask(taskId)
+      } catch {
+        message.error('加载任务失败')
+      }
+    }
+  },
+)
+
+onMounted(async () => {
+  await Promise.all([settingsStore.loadAll(), studioStore.loadInstruments()])
+  const qTask = route.query.task
+  if (typeof qTask === 'string' && qTask) {
+    try {
+      await studioStore.loadTask(qTask)
+    } catch {
+      message.error('未找到指定任务')
+    }
+  }
+})
+
+onBeforeUnmount(() => {
+  studioStore.disconnectSSE()
 })
 </script>
 
 <template>
   <NCard>
     <template #header>
-      <NSpace align="center" justify="space-between" style="width: 100%">
-        <span>制作工作台</span>
-        <NButton secondary size="small" @click="router.push({ name: 'dashboard' })">
-          <template #icon>
-            <NIcon><HomeOutline /></NIcon>
-          </template>
-          回主页
-        </NButton>
+      <NSpace align="center" justify="space-between" style="width: 100%" wrap>
+        <NSpace align="center" :size="10">
+          <span>制作工作台</span>
+          <NTag v-if="studioStore.currentTask" size="small" :bordered="false">
+            {{ studioStore.currentTask.name }} · {{ studioStore.currentTask.model_id }}
+          </NTag>
+          <NTag v-if="studioStore.isRunning" size="small" type="info">运行中</NTag>
+          <NTag v-else-if="studioStore.isQueued" size="small" type="warning">排队中</NTag>
+          <NTag v-else-if="studioStore.currentTask?.status === 'completed'" size="small" type="success">
+            已完成
+          </NTag>
+        </NSpace>
+        <NSpace :size="8">
+          <NButton secondary size="small" @click="handleNewTask">
+            <template #icon><NIcon><AddOutline /></NIcon></template>
+            新建任务
+          </NButton>
+          <NButton secondary size="small" @click="router.push({ name: 'dashboard' })">
+            <template #icon><NIcon><HomeOutline /></NIcon></template>
+            回主页
+          </NButton>
+        </NSpace>
       </NSpace>
     </template>
 
     <NTabs v-model:value="activeTab" type="line" animated>
+      <!-- Tab 1: 配置 -->
       <NTabPane name="config" tab="配置">
         <NSpace vertical :size="16">
           <div class="heti smh-prose">
@@ -53,12 +211,18 @@ onMounted(() => {
               任务名称将自动取上传文件去掉扩展名后的名称。
             </p>
           </div>
+
           <NGrid :cols="2" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
             <NGi v-for="m in settingsStore.models" :key="m.id" span="2 m:1">
               <NCard
                 size="small"
                 :title="m.display_name"
-                :style="!m.available ? 'opacity: 0.78' : undefined"
+                class="smh-model-card"
+                :class="{
+                  'is-selected': studioStore.modelId === m.id,
+                  'is-disabled': !m.available,
+                }"
+                @click="selectModel(m)"
               >
                 <template #header-extra>
                   <NSpace :size="6">
@@ -74,19 +238,23 @@ onMounted(() => {
                     </NTag>
                   </NSpace>
                 </template>
-                <div class="heti smh-prose">
+                <div class="heti smh-prose" style="font-size: 13px">
                   <p>{{ m.description }}</p>
                 </div>
-                <NSpace v-if="!m.available" align="center" justify="space-between" style="margin-top: 8px">
-                  <NTag type="error" size="small">
-                    {{ m.disabled_reason }}
-                  </NTag>
+                <NSpace
+                  v-if="!m.available"
+                  align="center"
+                  justify="space-between"
+                  style="margin-top: 8px"
+                  @click.stop
+                >
+                  <NTag type="error" size="small">{{ m.disabled_reason }}</NTag>
                   <NButton size="small" type="primary" quaternary @click="goToGate(m.disabled_action)">
                     <template #icon><NIcon><SettingsOutline /></NIcon></template>
                     前往设置配置
                   </NButton>
                 </NSpace>
-                <NSpace v-else-if="!modelWeightsReady(m.id)" justify="end" style="margin-top: 8px">
+                <NSpace v-else-if="!modelWeightsReady(m.id)" justify="end" style="margin-top: 8px" @click.stop>
                   <NButton size="small" quaternary type="primary" @click="goToGate('settings_weights')">
                     前往设置下载模型
                   </NButton>
@@ -94,24 +262,193 @@ onMounted(() => {
               </NCard>
             </NGi>
           </NGrid>
+
+          <NUpload
+            :max="1"
+            :accept="acceptExts"
+            :default-upload="false"
+            @change="handleFileChange"
+          >
+            <NUploadDragger>
+              <div style="padding: 14px 0">
+                <NIcon size="36" style="color: var(--smh-primary)">
+                  <CloudUploadOutline />
+                </NIcon>
+                <div style="font-weight: 600; margin-top: 6px">
+                  {{ selectedFile ? `已选择：${selectedFile.name}` : '点击或拖拽上传音频文件' }}
+                </div>
+                <div class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted); margin-top: 4px">
+                  支持格式：{{ acceptExts }}
+                </div>
+              </div>
+            </NUploadDragger>
+          </NUpload>
+
+          <NGrid :cols="2" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
+            <NGi span="2 m:1">
+              <div style="font-size: 13px; margin-bottom: 6px; font-weight: 600">
+                本次任务名称（自动取自文件名去后缀）
+              </div>
+              <NInput :value="derivedTaskName" disabled placeholder="上传音频后自动生成" />
+            </NGi>
+            <NGi span="2 m:1">
+              <div style="font-size: 13px; margin-bottom: 6px; font-weight: 600">
+                输出目录父路径（留空则使用默认路径）
+              </div>
+              <NInput
+                v-model:value="studioStore.outputParentDir"
+                class="smh-mono"
+                :placeholder="settingsStore.settings?.default_output_dir || '/data/outputs'"
+              />
+            </NGi>
+          </NGrid>
+
+          <NSpace justify="space-between" align="center">
+            <NButton quaternary @click="router.push({ name: 'dashboard' })">回主页</NButton>
+            <NButton type="primary" size="large" :loading="uploading" @click="handleCreateDraftAndNext">
+              下一步：编写模型参数
+            </NButton>
+          </NSpace>
         </NSpace>
       </NTabPane>
 
+      <!-- Tab 2: 编写 -->
       <NTabPane name="compose" tab="编写">
-        <div class="heti smh-prose">
-          <p>
-            本阶段（M3）将接入各模型专属参数表单、MuScriptor 大小版与乐器约束、SSE 实时音符块轨以及「开始运行」串行入队按钮。
-          </p>
-        </div>
+        <NSpace vertical :size="16">
+          <NAlert v-if="!studioStore.currentTask" type="info" :bordered="false">
+            尚未创建任务，请先在「配置」页上传音频并点击下一步。
+          </NAlert>
+
+          <NCard size="small" :title="`模型详细配置：${studioStore.modelId}`">
+            <MuScriptorForm
+              v-if="studioStore.modelId === 'muscriptor'"
+              :config="studioStore.modelConfig"
+              :cuda-available="settingsStore.cudaAvailable"
+              :instrument-groups="studioStore.instrumentGroups"
+              :disabled="studioStore.isBusy"
+              @update:config="(v) => (studioStore.modelConfig = v)"
+            />
+            <DuETForm
+              v-else-if="studioStore.modelId === 'duet'"
+              :config="studioStore.modelConfig"
+              :cuda-available="settingsStore.cudaAvailable"
+              :disabled="studioStore.isBusy"
+              @update:config="(v) => (studioStore.modelConfig = v)"
+            />
+            <TranskunForm
+              v-else-if="studioStore.modelId === 'transkun'"
+              :config="studioStore.modelConfig"
+              :cuda-available="settingsStore.cudaAvailable"
+              :disabled="studioStore.isBusy"
+              @update:config="(v) => (studioStore.modelConfig = v)"
+            />
+            <ByteDanceForm
+              v-else-if="studioStore.modelId === 'bytedance'"
+              :config="studioStore.modelConfig"
+              :cuda-available="settingsStore.cudaAvailable"
+              :disabled="studioStore.isBusy"
+              @update:config="(v) => (studioStore.modelConfig = v)"
+            />
+            <AriaForm
+              v-else-if="studioStore.modelId === 'aria_amt'"
+              :config="studioStore.modelConfig"
+              :cuda-available="settingsStore.cudaAvailable"
+              :disabled="studioStore.isBusy"
+              @update:config="(v) => (studioStore.modelConfig = v)"
+            />
+          </NCard>
+
+          <NCard v-if="studioStore.isBusy || studioStore.liveProgress > 0 || studioStore.liveError" size="small" title="执行状态">
+            <NSpace vertical :size="8">
+              <NSpace align="center" justify="space-between">
+                <span>{{ studioStore.liveStage || studioStore.currentTask?.stage_text || '等待运行' }}</span>
+                <span class="smh-mono">{{ studioStore.liveProgress }}%</span>
+              </NSpace>
+              <NProgress
+                type="line"
+                :percentage="studioStore.liveProgress"
+                :processing="studioStore.isRunning"
+                :status="studioStore.liveError ? 'error' : studioStore.liveProgress === 100 ? 'success' : 'default'"
+              />
+              <NAlert v-if="studioStore.liveError" type="error" :bordered="false">
+                {{ studioStore.liveError }}
+              </NAlert>
+            </NSpace>
+          </NCard>
+
+          <!-- MuScriptor 专属实时音符块轨 -->
+          <LiveNoteTrack
+            v-if="studioStore.modelId === 'muscriptor'"
+            :notes="studioStore.liveNotes"
+            :beat-grid="studioStore.beatGrid"
+          />
+
+          <NSpace justify="space-between" align="center" wrap>
+            <NButton quaternary @click="router.push({ name: 'dashboard' })">回主页</NButton>
+            <NSpace :size="10">
+              <NButton
+                v-if="studioStore.currentTask?.status === 'completed'"
+                type="success"
+                secondary
+                @click="activeTab = 'preview'"
+              >
+                前往预览成果
+              </NButton>
+              <NButton
+                v-if="studioStore.isBusy"
+                type="warning"
+                size="large"
+                @click="handleStopRun"
+              >
+                <template #icon><NIcon><StopOutline /></NIcon></template>
+                停止任务
+              </NButton>
+              <NButton
+                v-else
+                type="primary"
+                size="large"
+                :disabled="!studioStore.currentTask"
+                :loading="starting"
+                @click="handleStartRun"
+              >
+                <template #icon><NIcon><PlayOutline /></NIcon></template>
+                开始运行
+              </NButton>
+            </NSpace>
+          </NSpace>
+        </NSpace>
       </NTabPane>
 
+      <!-- Tab 3: 预览（M4 完成） -->
       <NTabPane name="preview" tab="预览">
-        <div class="heti smh-prose">
-          <p>
-            本阶段（M4）将接入左侧产物文件树、MIDI 音频播放与同步钢琴卷帘、PDF 与 OSMD 五线谱预览，以及一键导出 ZIP。
-          </p>
-        </div>
+        <NSpace vertical :size="12">
+          <div class="heti smh-prose">
+            <p>
+              本阶段（M4）将接入左侧产物文件树、MIDI 音频播放与同步钢琴卷帘、PDF 与 OSMD 五线谱预览，以及一键导出 ZIP。
+            </p>
+          </div>
+          <NButton quaternary style="align-self: flex-start" @click="router.push({ name: 'dashboard' })">
+            回主页
+          </NButton>
+        </NSpace>
       </NTabPane>
     </NTabs>
   </NCard>
 </template>
+
+<style scoped>
+.smh-model-card {
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.smh-model-card.is-selected {
+  border-color: var(--smh-primary);
+  box-shadow: 0 0 0 1px var(--smh-primary), 0 0 10px var(--smh-led-glow);
+}
+
+.smh-model-card.is-disabled {
+  opacity: 0.76;
+  cursor: not-allowed;
+}
+</style>

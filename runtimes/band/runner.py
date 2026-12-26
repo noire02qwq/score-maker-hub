@@ -8,15 +8,20 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "common"))
-import cuda_probe  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent / "adapters"))
 
-app = FastAPI(title="score-maker-runtime-band", version="0.1.0")
+import cuda_probe  # noqa: E402
+from engrave_pdf import engrave_musicxml_to_pdf, find_musescore  # noqa: E402
+from proc_runner import SubprocessManager  # noqa: E402
+
+app = FastAPI(title="score-maker-runtime-band", version="0.2.0")
 ROLE = "band"
+_mgr = SubprocessManager()
 
 
 class ExecuteRequest(BaseModel):
@@ -45,35 +50,31 @@ def capabilities() -> dict:
         "role": ROLE,
         "cuda": cuda_probe.probe_cuda(),
         "venvs": ["muscriptor"],
+        "musescore_available": find_musescore() is not None,
     }
 
 
 @app.post("/internal/execute")
 def execute(req: ExecuteRequest):
-    return JSONResponse(
-        {
-            "error": "M0 scaffold stub: runtime-band execute adapter will be implemented in M3",
-            "task_id": req.task_id,
-            "model_id": req.model_id,
-        },
-        status_code=501,
-    )
+    if req.model_id != "muscriptor":
+        return JSONResponse({"error": f"unsupported model_id for runtime-band: {req.model_id}"}, status_code=400)
+    worker = Path(__file__).resolve().parent / "adapters" / "muscriptor_worker.py"
+    stream = _mgr.stream_ndjson(req.task_id, [sys.executable, str(worker)], req.model_dump())
+    return StreamingResponse(stream, media_type="application/x-ndjson")
 
 
 @app.post("/internal/cancel/{task_id}")
 def cancel(task_id: str) -> dict:
-    return {"task_id": task_id, "cancelled": False, "detail": "no active subprocess"}
+    return {"task_id": task_id, "cancelled": _mgr.cancel(task_id)}
 
 
 @app.post("/internal/engrave-pdf")
 def engrave_pdf(req: EngraveRequest):
-    return JSONResponse(
-        {
-            "error": "M0 scaffold stub: MuseScore 4 CLI engraving will be wired in M3",
-            "musicxml_path": req.musicxml_path,
-        },
-        status_code=501,
-    )
+    try:
+        engrave_musicxml_to_pdf(req.musicxml_path, req.output_pdf_path)
+        return {"ok": True, "output_pdf_path": req.output_pdf_path}
+    except Exception as exc:  # noqa: BLE001
+        return JSONResponse({"error": str(exc)}, status_code=503)
 
 
 if __name__ == "__main__":
