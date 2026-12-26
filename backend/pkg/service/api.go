@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
@@ -34,6 +37,9 @@ func (a *API) Register(srv *khttp.Server) {
 	r := srv.Route("/api/v1")
 	r.GET("/health", a.handleHealth)
 	r.GET("/system/capabilities", a.handleCapabilities)
+	r.POST("/system/cuda/probe", a.handleCudaProbe)
+	r.GET("/settings", a.handleGetSettings)
+	r.PUT("/settings", a.handleUpdateSettings)
 	r.GET("/models/weights", a.handleWeights)
 }
 
@@ -65,43 +71,197 @@ func (a *API) handleHealth(ctx khttp.Context) error {
 	})
 }
 
-func (a *API) handleCapabilities(ctx khttp.Context) error {
-	rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-
-	hfToken := a.cfg.HF.Token
-	defaultOut := a.cfg.Paths.DefaultOutputDir
-	if kv, err := a.settings.GetAll(rctx); err == nil {
-		if v := kv[biz.SettingHFToken]; v != "" {
+func (a *API) loadEffectiveSettings(ctx context.Context) (theme, hfToken, hfEndpoint, defaultOut string) {
+	theme = biz.ThemeNordStage
+	hfToken = a.cfg.HF.Token
+	hfEndpoint = a.cfg.HF.Endpoint
+	defaultOut = a.cfg.Paths.DefaultOutputDir
+	if kv, err := a.settings.GetAll(ctx); err == nil {
+		if v := kv[biz.SettingTheme]; v != "" {
+			theme = biz.NormalizeTheme(v)
+		}
+		if v, exists := kv[biz.SettingHFToken]; exists {
 			hfToken = v
+		}
+		if v := kv[biz.SettingHFEndpoint]; v != "" {
+			hfEndpoint = v
 		}
 		if v := kv[biz.SettingDefaultOutputDir]; v != "" {
 			defaultOut = v
 		}
 	}
-	hfConfigured := hfToken != ""
+	return theme, hfToken, hfEndpoint, defaultOut
+}
 
-	bandCaps := a.runners.BandCapabilities(rctx)
-	pianoCaps := a.runners.PianoCapabilities(rctx)
-
-	cudaAvailable := bandCaps.Cuda.Available || pianoCaps.Cuda.Available
-	cudaSummary := bandCaps.Cuda
-	if !bandCaps.Reachable && pianoCaps.Reachable {
-		cudaSummary = pianoCaps.Cuda
-	} else if !cudaSummary.Available && pianoCaps.Cuda.Available {
-		cudaSummary = pianoCaps.Cuda
+func checkDirWritable(dir string) bool {
+	if strings.TrimSpace(dir) == "" {
+		return false
 	}
-	if !bandCaps.Reachable && !pianoCaps.Reachable {
-		cudaSummary = runner.CudaProbe{
-			Available: false,
-			Reason:    "尚未连接到 Python 运行时（runtime-band / runtime-piano）",
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return false
+	}
+	probe := filepath.Join(dir, ".smh-write-probe")
+	if err := os.WriteFile(probe, []byte("ok"), 0o600); err != nil {
+		return false
+	}
+	_ = os.Remove(probe)
+	return true
+}
+
+func (a *API) buildSettingsPayload(ctx context.Context) map[string]any {
+	theme, hfToken, hfEndpoint, defaultOut := a.loadEffectiveSettings(ctx)
+	return map[string]any{
+		"theme":               theme,
+		"hf_token_configured": hfToken != "",
+		"hf_token_masked":     biz.MaskSecret(hfToken),
+		"hf_endpoint":         hfEndpoint,
+		"default_output_dir":  defaultOut,
+		"output_dir_writable": checkDirWritable(defaultOut),
+		"host_output_root":    a.cfg.Paths.HostOutputRoot,
+		"host_models_root":    a.cfg.Paths.HostModelsRoot,
+	}
+}
+
+func (a *API) handleGetSettings(ctx khttp.Context) error {
+	rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	return writeJSON(ctx, http.StatusOK, a.buildSettingsPayload(rctx))
+}
+
+type updateSettingsRequest struct {
+	Theme            *string `json:"theme"`
+	HFToken          *string `json:"hf_token"`
+	ClearHFToken     bool    `json:"clear_hf_token"`
+	HFEndpoint       *string `json:"hf_endpoint"`
+	DefaultOutputDir *string `json:"default_output_dir"`
+}
+
+func (a *API) handleUpdateSettings(ctx khttp.Context) error {
+	rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	var req updateSettingsRequest
+	if err := json.NewDecoder(ctx.Request().Body).Decode(&req); err != nil {
+		return writeJSON(ctx, http.StatusBadRequest, map[string]any{"error": "请求 JSON 格式无效"})
+	}
+	if req.Theme != nil {
+		if err := a.settings.Set(rctx, biz.SettingTheme, biz.NormalizeTheme(*req.Theme)); err != nil {
+			return writeJSON(ctx, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		}
+	}
+	if req.ClearHFToken {
+		if err := a.settings.Set(rctx, biz.SettingHFToken, ""); err != nil {
+			return writeJSON(ctx, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		}
+	} else if req.HFToken != nil {
+		trimmed := strings.TrimSpace(*req.HFToken)
+		if trimmed != "" {
+			if err := a.settings.Set(rctx, biz.SettingHFToken, trimmed); err != nil {
+				return writeJSON(ctx, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			}
+		}
+	}
+	if req.HFEndpoint != nil {
+		ep := strings.TrimRight(strings.TrimSpace(*req.HFEndpoint), "/")
+		if ep == "" {
+			ep = "https://hf-mirror.com"
+		}
+		if err := a.settings.Set(rctx, biz.SettingHFEndpoint, ep); err != nil {
+			return writeJSON(ctx, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		}
+	}
+	if req.DefaultOutputDir != nil {
+		dir := strings.TrimSpace(*req.DefaultOutputDir)
+		if dir != "" {
+			if err := a.settings.Set(rctx, biz.SettingDefaultOutputDir, dir); err != nil {
+				return writeJSON(ctx, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			}
 		}
 	}
 
-	models := biz.EvaluateModelAvailability(cudaAvailable, hfConfigured)
+	return writeJSON(ctx, http.StatusOK, a.buildSettingsPayload(rctx))
+}
+
+func (a *API) jointCudaProbe(ctx context.Context) (runner.CudaProbe, runner.Capabilities, runner.Capabilities) {
+	host := runner.ProbeHostCUDA(ctx)
+	bandCaps := a.runners.BandCapabilities(ctx)
+	pianoCaps := a.runners.PianoCapabilities(ctx)
+
+	var torch *runner.CudaSide
+	if bandCaps.Reachable && bandCaps.Cuda.Torch != nil {
+		torch = bandCaps.Cuda.Torch
+	} else if pianoCaps.Reachable && pianoCaps.Cuda.Torch != nil {
+		torch = pianoCaps.Cuda.Torch
+	}
+
+	// 若运行时本身返回了更完整的 host 信息（如容器透传 GPU），优先采用
+	if (host == nil || !host.Available) && bandCaps.Reachable && bandCaps.Cuda.Host != nil && bandCaps.Cuda.Host.Available {
+		host = bandCaps.Cuda.Host
+	} else if (host == nil || !host.Available) && pianoCaps.Reachable && pianoCaps.Cuda.Host != nil && pianoCaps.Cuda.Host.Available {
+		host = pianoCaps.Cuda.Host
+	}
+
+	hostOK := host != nil && host.Available
+	torchOK := torch != nil && torch.Available
+	available := hostOK && torchOK
+
+	reason := ""
+	switch {
+	case available:
+		reason = ""
+	case !hostOK && host != nil && host.Reason != "":
+		reason = host.Reason
+	case !bandCaps.Reachable && !pianoCaps.Reachable:
+		if hostOK {
+			reason = "本机已检测到 GPU，但 Python 运行时（runtime-band / runtime-piano）尚未连接，暂时无法校验 PyTorch CUDA"
+		} else {
+			reason = "尚未检测到本机 GPU 且 Python 运行时未连接"
+		}
+	case !torchOK && torch != nil && torch.Reason != "":
+		reason = torch.Reason
+	default:
+		reason = "本机驱动或运行时 PyTorch CUDA 校验未通过"
+	}
+
+	return runner.CudaProbe{
+		Available: available,
+		Reason:    reason,
+		Host:      host,
+		Torch:     torch,
+	}, bandCaps, pianoCaps
+}
+
+func (a *API) handleCudaProbe(ctx khttp.Context) error {
+	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	probe, bandCaps, pianoCaps := a.jointCudaProbe(rctx)
+	return writeJSON(ctx, http.StatusOK, map[string]any{
+		"available":      probe.Available,
+		"reason":         probe.Reason,
+		"host":           probe.Host,
+		"torch":          probe.Torch,
+		"download_links": runner.CudaDownloadLinks(),
+		"runtimes": map[string]any{
+			"band":  bandCaps,
+			"piano": pianoCaps,
+		},
+	})
+}
+
+func (a *API) handleCapabilities(ctx khttp.Context) error {
+	rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	_, hfToken, _, defaultOut := a.loadEffectiveSettings(rctx)
+	hfConfigured := hfToken != ""
+
+	cudaSummary, bandCaps, pianoCaps := a.jointCudaProbe(rctx)
+	models := biz.EvaluateModelAvailability(cudaSummary.Available, hfConfigured)
 
 	return writeJSON(ctx, http.StatusOK, map[string]any{
 		"cuda":                cudaSummary,
+		"download_links":      runner.CudaDownloadLinks(),
 		"hf_token_configured": hfConfigured,
 		"default_output_dir":  defaultOut,
 		"host_output_root":    a.cfg.Paths.HostOutputRoot,
@@ -118,12 +278,7 @@ func (a *API) handleWeights(ctx khttp.Context) error {
 	rctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 
-	hfToken := a.cfg.HF.Token
-	if kv, err := a.settings.GetAll(rctx); err == nil {
-		if v := kv[biz.SettingHFToken]; v != "" {
-			hfToken = v
-		}
-	}
+	_, hfToken, _, _ := a.loadEffectiveSettings(rctx)
 	weights := biz.InspectWeights(a.cfg.Paths.ModelsDir)
 	return writeJSON(ctx, http.StatusOK, map[string]any{
 		"models_dir":          a.cfg.Paths.ModelsDir,
