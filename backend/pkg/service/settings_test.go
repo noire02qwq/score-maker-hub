@@ -138,3 +138,32 @@ func TestCudaProbeEndpoint(t *testing.T) {
 		t.Fatalf("expected download_links field in cuda probe response")
 	}
 }
+
+func TestWeightsDownloadEndpoints(t *testing.T) {
+	srv, _ := newTestServer(t)
+
+	// Gated weight without HF token should return 400
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/models/weights/muscriptor-small/download", bytes.NewBufferString(`{"source":"hf-mirror"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for muscriptor-small download without HF token, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Unknown weight returns 404
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/models/weights/nonexistent/download", nil)
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown weight, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Cancel non-running weight returns 200 with cancelled: false
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/models/weights/duet/cancel", nil)
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for cancel, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

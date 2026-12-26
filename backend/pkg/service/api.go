@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -22,6 +23,7 @@ type API struct {
 	tasks    data.TaskRepo
 	settings data.SettingRepo
 	runners  *runner.Client
+	weights  *biz.WeightsManager
 }
 
 func NewAPI(cfg *conf.Config, tasks data.TaskRepo, settings data.SettingRepo, runners *runner.Client) *API {
@@ -30,6 +32,7 @@ func NewAPI(cfg *conf.Config, tasks data.TaskRepo, settings data.SettingRepo, ru
 		tasks:    tasks,
 		settings: settings,
 		runners:  runners,
+		weights:  biz.NewWeightsManager(cfg.Paths.ModelsDir, nil, nil),
 	}
 }
 
@@ -41,6 +44,9 @@ func (a *API) Register(srv *khttp.Server) {
 	r.GET("/settings", a.handleGetSettings)
 	r.PUT("/settings", a.handleUpdateSettings)
 	r.GET("/models/weights", a.handleWeights)
+	r.POST("/models/weights/download-all", a.handleDownloadAllWeights)
+	r.POST("/models/weights/{id}/download", a.handleDownloadWeight)
+	r.POST("/models/weights/{id}/cancel", a.handleCancelWeight)
 }
 
 func (a *API) handleHealth(ctx khttp.Context) error {
@@ -279,11 +285,81 @@ func (a *API) handleWeights(ctx khttp.Context) error {
 	defer cancel()
 
 	_, hfToken, _, _ := a.loadEffectiveSettings(rctx)
-	weights := biz.InspectWeights(a.cfg.Paths.ModelsDir)
 	return writeJSON(ctx, http.StatusOK, map[string]any{
 		"models_dir":          a.cfg.Paths.ModelsDir,
 		"hf_token_configured": hfToken != "",
-		"weights":             weights,
+		"weights":             a.weights.List(),
+	})
+}
+
+type downloadWeightRequest struct {
+	Source string `json:"source"`
+}
+
+func (a *API) handleDownloadWeight(ctx khttp.Context) error {
+	rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	id := ctx.Vars().Get("id")
+	var req downloadWeightRequest
+	if ctx.Request().Body != nil {
+		_ = json.NewDecoder(ctx.Request().Body).Decode(&req)
+	}
+	source := strings.TrimSpace(req.Source)
+	if source == "" {
+		source = "hf-mirror"
+	}
+
+	_, hfToken, _, _ := a.loadEffectiveSettings(rctx)
+	err := a.weights.StartDownload(id, source, hfToken)
+	switch {
+	case err == nil:
+		return writeJSON(ctx, http.StatusAccepted, map[string]any{
+			"id":      id,
+			"started": true,
+			"source":  source,
+		})
+	case errors.Is(err, biz.ErrWeightNotFound):
+		return writeJSON(ctx, http.StatusNotFound, map[string]any{"error": "未知的模型权重 ID"})
+	case errors.Is(err, biz.ErrHFTokenRequired):
+		return writeJSON(ctx, http.StatusBadRequest, map[string]any{"error": "下载 MuScriptor 权重前需先在设置页配置 Hugging Face Token"})
+	case errors.Is(err, biz.ErrAlreadyDownloading):
+		return writeJSON(ctx, http.StatusConflict, map[string]any{"error": "该权重正在下载中"})
+	case errors.Is(err, biz.ErrWeightBuiltin):
+		return writeJSON(ctx, http.StatusBadRequest, map[string]any{"error": "该模型权重随包内置，无需单独下载"})
+	default:
+		return writeJSON(ctx, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+	}
+}
+
+func (a *API) handleCancelWeight(ctx khttp.Context) error {
+	id := ctx.Vars().Get("id")
+	cancelled := a.weights.Cancel(id)
+	return writeJSON(ctx, http.StatusOK, map[string]any{
+		"id":        id,
+		"cancelled": cancelled,
+	})
+}
+
+func (a *API) handleDownloadAllWeights(ctx khttp.Context) error {
+	rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	var req downloadWeightRequest
+	if ctx.Request().Body != nil {
+		_ = json.NewDecoder(ctx.Request().Body).Decode(&req)
+	}
+	source := strings.TrimSpace(req.Source)
+	if source == "" {
+		source = "hf-mirror"
+	}
+
+	_, hfToken, _, _ := a.loadEffectiveSettings(rctx)
+	started, skipped := a.weights.StartDownloadAll(source, hfToken)
+	return writeJSON(ctx, http.StatusAccepted, map[string]any{
+		"source":  source,
+		"started": started,
+		"skipped": skipped,
 	})
 }
 

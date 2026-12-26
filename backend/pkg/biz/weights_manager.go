@@ -1,0 +1,310 @@
+package biz
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+var (
+	ErrWeightNotFound     = errors.New("weight not found")
+	ErrHFTokenRequired    = errors.New("hf token required for gated model")
+	ErrAlreadyDownloading = errors.New("weight download already in progress")
+	ErrWeightBuiltin      = errors.New("weight is built-in and does not require download")
+)
+
+type SkippedWeight struct {
+	ID     string `json:"id"`
+	Reason string `json:"reason"`
+}
+
+type downloadJob struct {
+	cancel          context.CancelFunc
+	status          string // downloading | error
+	downloadedBytes int64
+	expectedBytes   int64
+	percent         int
+	activeFile      string
+	errMsg          string
+}
+
+type WeightsManager struct {
+	modelsDir string
+	catalog   []WeightSpec
+	client    *http.Client
+	mu        sync.Mutex
+	jobs      map[string]*downloadJob
+}
+
+func NewWeightsManager(modelsDir string, catalog []WeightSpec, client *http.Client) *WeightsManager {
+	if len(catalog) == 0 {
+		catalog = WeightCatalog()
+	}
+	if client == nil {
+		client = &http.Client{}
+	}
+	return &WeightsManager{
+		modelsDir: modelsDir,
+		catalog:   catalog,
+		client:    client,
+		jobs:      make(map[string]*downloadJob),
+	}
+}
+
+func (wm *WeightsManager) findSpec(id string) (WeightSpec, bool) {
+	for _, s := range wm.catalog {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return WeightSpec{}, false
+}
+
+func (wm *WeightsManager) List() []WeightStatus {
+	statuses := inspectWeightsWithCatalog(wm.modelsDir, wm.catalog)
+	wm.mu.Lock()
+	defer wm.mu.Unlock()
+	for i := range statuses {
+		ws := &statuses[i]
+		job, ok := wm.jobs[ws.ID]
+		if !ok {
+			continue
+		}
+		if job.status == "downloading" {
+			ws.Status = "downloading"
+			ws.DownloadedBytes = job.downloadedBytes
+			ws.ExpectedBytes = job.expectedBytes
+			ws.Percent = job.percent
+			ws.ActiveFile = job.activeFile
+			ws.DownloadError = ""
+		} else if job.status == "error" && ws.Status != "ready" {
+			ws.Status = "error"
+			ws.DownloadError = job.errMsg
+			ws.ActiveFile = job.activeFile
+		}
+	}
+	return statuses
+}
+
+func (wm *WeightsManager) StartDownload(id, source, hfToken string) error {
+	spec, ok := wm.findSpec(id)
+	if !ok {
+		return ErrWeightNotFound
+	}
+	if len(spec.Files) == 0 {
+		return ErrWeightBuiltin
+	}
+	if spec.RequiresHFToken && hfToken == "" {
+		return ErrHFTokenRequired
+	}
+
+	wm.mu.Lock()
+	if existing, running := wm.jobs[id]; running && existing.status == "downloading" {
+		wm.mu.Unlock()
+		return ErrAlreadyDownloading
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	job := &downloadJob{
+		cancel: cancel,
+		status: "downloading",
+	}
+	wm.jobs[id] = job
+	wm.mu.Unlock()
+
+	go wm.runDownload(ctx, spec, source, hfToken, job)
+	return nil
+}
+
+func (wm *WeightsManager) Cancel(id string) bool {
+	wm.mu.Lock()
+	job, ok := wm.jobs[id]
+	if !ok || job.status != "downloading" {
+		wm.mu.Unlock()
+		return false
+	}
+	cancel := job.cancel
+	delete(wm.jobs, id)
+	wm.mu.Unlock()
+	cancel()
+	return true
+}
+
+func (wm *WeightsManager) StartDownloadAll(source, hfToken string) ([]string, []SkippedWeight) {
+	started := make([]string, 0)
+	skipped := make([]SkippedWeight, 0)
+	statuses := wm.List()
+	for _, ws := range statuses {
+		if ws.Status == "builtin" {
+			continue
+		}
+		if ws.Status == "ready" {
+			skipped = append(skipped, SkippedWeight{ID: ws.ID, Reason: "已就绪"})
+			continue
+		}
+		if ws.Status == "downloading" {
+			skipped = append(skipped, SkippedWeight{ID: ws.ID, Reason: "正在下载"})
+			continue
+		}
+		err := wm.StartDownload(ws.ID, source, hfToken)
+		if err != nil {
+			skipped = append(skipped, SkippedWeight{ID: ws.ID, Reason: err.Error()})
+			continue
+		}
+		started = append(started, ws.ID)
+	}
+	return started, skipped
+}
+
+func (wm *WeightsManager) runDownload(ctx context.Context, spec WeightSpec, source, hfToken string, job *downloadJob) {
+	dir := filepath.Join(wm.modelsDir, filepath.FromSlash(spec.SubDir))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		wm.finishError(spec.ID, job, err)
+		return
+	}
+
+	var completedFilesBytes int64
+	for _, f := range spec.Files {
+		dst := filepath.Join(dir, f.Name)
+		if info, err := os.Stat(dst); err == nil && !info.IsDir() && info.Size() > 1024 {
+			completedFilesBytes += info.Size()
+			continue
+		}
+
+		url := f.MirrorURL
+		if source == "hf" || url == "" {
+			url = f.OfficialURL
+		}
+
+		wm.mu.Lock()
+		if wm.jobs[spec.ID] != job {
+			wm.mu.Unlock()
+			return
+		}
+		job.activeFile = f.Name
+		wm.mu.Unlock()
+
+		n, err := wm.downloadSingleFile(ctx, url, dst, spec.RequiresHFToken, hfToken, spec.ID, job, completedFilesBytes)
+		if err != nil {
+			if ctx.Err() != nil {
+				wm.clearIfCurrent(spec.ID, job)
+				return
+			}
+			wm.finishError(spec.ID, job, err)
+			return
+		}
+		completedFilesBytes += n
+	}
+
+	wm.clearIfCurrent(spec.ID, job)
+}
+
+func (wm *WeightsManager) downloadSingleFile(
+	ctx context.Context,
+	url, dst string,
+	useToken bool,
+	hfToken string,
+	id string,
+	job *downloadJob,
+	priorBytes int64,
+) (int64, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return 0, err
+	}
+	if useToken && hfToken != "" {
+		req.Header.Set("Authorization", "Bearer "+hfToken)
+	}
+	resp, err := wm.client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return 0, fmt.Errorf("下载失败 HTTP %d: %s", resp.StatusCode, url)
+	}
+
+	part := dst + ".part"
+	out, err := os.Create(part)
+	if err != nil {
+		return 0, err
+	}
+	cleanup := func() {
+		_ = out.Close()
+		_ = os.Remove(part)
+	}
+
+	expected := priorBytes
+	if resp.ContentLength > 0 {
+		expected += resp.ContentLength
+	}
+	wm.mu.Lock()
+	if wm.jobs[id] == job {
+		job.expectedBytes = expected
+	}
+	wm.mu.Unlock()
+
+	buf := make([]byte, 32*1024)
+	var written int64
+	for {
+		nr, rerr := resp.Body.Read(buf)
+		if nr > 0 {
+			nw, werr := out.Write(buf[:nr])
+			if werr != nil {
+				cleanup()
+				return 0, werr
+			}
+			written += int64(nw)
+			wm.mu.Lock()
+			if wm.jobs[id] == job {
+				job.downloadedBytes = priorBytes + written
+				if job.expectedBytes > 0 {
+					pct := int((job.downloadedBytes * 100) / job.expectedBytes)
+					if pct > 99 {
+						pct = 99
+					}
+					job.percent = pct
+				}
+			}
+			wm.mu.Unlock()
+		}
+		if rerr != nil {
+			if errors.Is(rerr, io.EOF) {
+				break
+			}
+			cleanup()
+			return 0, rerr
+		}
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(part)
+		return 0, err
+	}
+	if err := os.Rename(part, dst); err != nil {
+		_ = os.Remove(part)
+		return 0, err
+	}
+	return written, nil
+}
+
+func (wm *WeightsManager) finishError(id string, job *downloadJob, err error) {
+	wm.mu.Lock()
+	defer wm.mu.Unlock()
+	if wm.jobs[id] == job {
+		job.status = "error"
+		job.errMsg = err.Error()
+	}
+}
+
+func (wm *WeightsManager) clearIfCurrent(id string, job *downloadJob) {
+	wm.mu.Lock()
+	defer wm.mu.Unlock()
+	if wm.jobs[id] == job {
+		delete(wm.jobs, id)
+	}
+}

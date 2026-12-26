@@ -176,37 +176,56 @@ func EvaluateModelAvailability(cudaAvailable, hfTokenConfigured bool) []ModelSpe
 	return specs
 }
 
+type WeightFile struct {
+	Name        string `json:"name"`
+	OfficialURL string `json:"official_url"`
+	MirrorURL   string `json:"mirror_url"`
+}
+
 type WeightSpec struct {
-	ID              string   `json:"id"`
-	ModelID         ModelID  `json:"model_id"`
-	DisplayName     string   `json:"display_name"`
-	SubDir          string   `json:"sub_dir"`
-	MarkerFiles     []string `json:"marker_files"`
-	EstimatedMB     int      `json:"estimated_mb"`
-	RequiresHFToken bool     `json:"requires_hf_token"`
-	RequiresCUDA    bool     `json:"requires_cuda"`
-	License         string   `json:"license"`
-	OfficialURL     string   `json:"official_url"`
-	MirrorURL       string   `json:"mirror_url"`
-	GatePageURL     string   `json:"gate_page_url,omitempty"`
+	ID              string       `json:"id"`
+	ModelID         ModelID      `json:"model_id"`
+	DisplayName     string       `json:"display_name"`
+	SubDir          string       `json:"sub_dir"`
+	MarkerFiles     []string     `json:"marker_files"`
+	Files           []WeightFile `json:"files,omitempty"`
+	EstimatedMB     int          `json:"estimated_mb"`
+	RequiresHFToken bool         `json:"requires_hf_token"`
+	RequiresCUDA    bool         `json:"requires_cuda"`
+	License         string       `json:"license"`
+	OfficialURL     string       `json:"official_url"`
+	MirrorURL       string       `json:"mirror_url"`
+	GatePageURL     string       `json:"gate_page_url,omitempty"`
 }
 
 type WeightStatus struct {
 	WeightSpec
-	LocalPath    string `json:"local_path"`
-	Status       string `json:"status"` // ready | missing | builtin
-	PresentFiles int    `json:"present_files"`
-	TotalBytes   int64  `json:"total_bytes"`
+	LocalPath       string `json:"local_path"`
+	Status          string `json:"status"` // ready | missing | builtin | downloading | error
+	PresentFiles    int    `json:"present_files"`
+	TotalBytes      int64  `json:"total_bytes"`
+	DownloadedBytes int64  `json:"downloaded_bytes,omitempty"`
+	ExpectedBytes   int64  `json:"expected_bytes,omitempty"`
+	Percent         int    `json:"percent,omitempty"`
+	ActiveFile      string `json:"active_file,omitempty"`
+	DownloadError   string `json:"download_error,omitempty"`
 }
 
 func WeightCatalog() []WeightSpec {
 	return []WeightSpec{
 		{
-			ID:              "muscriptor-small",
-			ModelID:         ModelMuScriptor,
-			DisplayName:     "MuScriptor Small (~100M)",
-			SubDir:          "muscriptor/small",
-			MarkerFiles:     []string{"model.safetensors"},
+			ID:          "muscriptor-small",
+			ModelID:     ModelMuScriptor,
+			DisplayName: "MuScriptor Small (~100M)",
+			SubDir:      "muscriptor/small",
+			MarkerFiles: []string{"model.safetensors"},
+			Files: []WeightFile{
+				{
+					Name:        "model.safetensors",
+					OfficialURL: "https://huggingface.co/MuScriptor/muscriptor-small/resolve/main/model.safetensors",
+					MirrorURL:   "https://hf-mirror.com/MuScriptor/muscriptor-small/resolve/main/model.safetensors",
+				},
+			},
 			EstimatedMB:     400,
 			RequiresHFToken: true,
 			RequiresCUDA:    false,
@@ -216,11 +235,18 @@ func WeightCatalog() []WeightSpec {
 			GatePageURL:     "https://huggingface.co/MuScriptor/muscriptor-small",
 		},
 		{
-			ID:              "muscriptor-medium",
-			ModelID:         ModelMuScriptor,
-			DisplayName:     "MuScriptor Medium (~300M)",
-			SubDir:          "muscriptor/medium",
-			MarkerFiles:     []string{"model.safetensors"},
+			ID:          "muscriptor-medium",
+			ModelID:     ModelMuScriptor,
+			DisplayName: "MuScriptor Medium (~300M)",
+			SubDir:      "muscriptor/medium",
+			MarkerFiles: []string{"model.safetensors"},
+			Files: []WeightFile{
+				{
+					Name:        "model.safetensors",
+					OfficialURL: "https://huggingface.co/MuScriptor/muscriptor-medium/resolve/main/model.safetensors",
+					MirrorURL:   "https://hf-mirror.com/MuScriptor/muscriptor-medium/resolve/main/model.safetensors",
+				},
+			},
 			EstimatedMB:     1200,
 			RequiresHFToken: true,
 			RequiresCUDA:    false,
@@ -230,11 +256,18 @@ func WeightCatalog() []WeightSpec {
 			GatePageURL:     "https://huggingface.co/MuScriptor/muscriptor-medium",
 		},
 		{
-			ID:              "muscriptor-large",
-			ModelID:         ModelMuScriptor,
-			DisplayName:     "MuScriptor Large (~1.3B · 刚需 GPU)",
-			SubDir:          "muscriptor/large",
-			MarkerFiles:     []string{"model.safetensors"},
+			ID:          "muscriptor-large",
+			ModelID:     ModelMuScriptor,
+			DisplayName: "MuScriptor Large (~1.3B · 刚需 GPU)",
+			SubDir:      "muscriptor/large",
+			MarkerFiles: []string{"model.safetensors"},
+			Files: []WeightFile{
+				{
+					Name:        "model.safetensors",
+					OfficialURL: "https://huggingface.co/MuScriptor/muscriptor-large/resolve/main/model.safetensors",
+					MirrorURL:   "https://hf-mirror.com/MuScriptor/muscriptor-large/resolve/main/model.safetensors",
+				},
+			},
 			EstimatedMB:     5500,
 			RequiresHFToken: true,
 			RequiresCUDA:    true,
@@ -244,11 +277,23 @@ func WeightCatalog() []WeightSpec {
 			GatePageURL:     "https://huggingface.co/MuScriptor/muscriptor-large",
 		},
 		{
-			ID:              "duet",
-			ModelID:         ModelDuET,
-			DisplayName:     "DuET (Wayne42/DuET)",
-			SubDir:          "duet",
-			MarkerFiles:     []string{"config.json", "model.safetensors"},
+			ID:          "duet",
+			ModelID:     ModelDuET,
+			DisplayName: "DuET (Wayne42/DuET)",
+			SubDir:      "duet",
+			MarkerFiles: []string{"config.json", "model.safetensors"},
+			Files: []WeightFile{
+				{
+					Name:        "config.json",
+					OfficialURL: "https://huggingface.co/Wayne42/DuET/resolve/main/config.json",
+					MirrorURL:   "https://hf-mirror.com/Wayne42/DuET/resolve/main/config.json",
+				},
+				{
+					Name:        "model.safetensors",
+					OfficialURL: "https://huggingface.co/Wayne42/DuET/resolve/main/model.safetensors",
+					MirrorURL:   "https://hf-mirror.com/Wayne42/DuET/resolve/main/model.safetensors",
+				},
+			},
 			EstimatedMB:     450,
 			RequiresHFToken: false,
 			RequiresCUDA:    false,
@@ -271,11 +316,18 @@ func WeightCatalog() []WeightSpec {
 			MirrorURL:       "https://github.com/Yujia-Yan/Transkun",
 		},
 		{
-			ID:              "bytedance-piano",
-			ModelID:         ModelByteDance,
-			DisplayName:     "ByteDance Piano (Note_pedal)",
-			SubDir:          "bytedance-piano",
-			MarkerFiles:     []string{"note_F1=0.9677_pedal_F1=0.9186.pth"},
+			ID:          "bytedance-piano",
+			ModelID:     ModelByteDance,
+			DisplayName: "ByteDance Piano (Note_pedal)",
+			SubDir:      "bytedance-piano",
+			MarkerFiles: []string{"note_F1=0.9677_pedal_F1=0.9186.pth"},
+			Files: []WeightFile{
+				{
+					Name:        "note_F1=0.9677_pedal_F1=0.9186.pth",
+					OfficialURL: "https://zenodo.org/record/4034264/files/CRNN_note_F1%3D0.9677_pedal_F1%3D0.9186.pth?download=1",
+					MirrorURL:   "https://zenodo.org/record/4034264/files/CRNN_note_F1%3D0.9677_pedal_F1%3D0.9186.pth?download=1",
+				},
+			},
 			EstimatedMB:     172,
 			RequiresHFToken: false,
 			RequiresCUDA:    false,
@@ -284,11 +336,18 @@ func WeightCatalog() []WeightSpec {
 			MirrorURL:       "https://zenodo.org/record/4034264/files/CRNN_note_F1%3D0.9677_pedal_F1%3D0.9186.pth?download=1",
 		},
 		{
-			ID:              "aria-amt-medium-double",
-			ModelID:         ModelAriaAMT,
-			DisplayName:     "Aria-AMT Medium Double (v1.0 · 刚需 GPU)",
-			SubDir:          "aria-amt",
-			MarkerFiles:     []string{"piano-medium-double-1.0.safetensors"},
+			ID:          "aria-amt-medium-double",
+			ModelID:     ModelAriaAMT,
+			DisplayName: "Aria-AMT Medium Double (v1.0 · 刚需 GPU)",
+			SubDir:      "aria-amt",
+			MarkerFiles: []string{"piano-medium-double-1.0.safetensors"},
+			Files: []WeightFile{
+				{
+					Name:        "piano-medium-double-1.0.safetensors",
+					OfficialURL: "https://huggingface.co/datasets/loubb/aria-midi/resolve/main/piano-medium-double-1.0.safetensors?download=true",
+					MirrorURL:   "https://hf-mirror.com/datasets/loubb/aria-midi/resolve/main/piano-medium-double-1.0.safetensors?download=true",
+				},
+			},
 			EstimatedMB:     1400,
 			RequiresHFToken: false,
 			RequiresCUDA:    true,
@@ -301,7 +360,10 @@ func WeightCatalog() []WeightSpec {
 }
 
 func InspectWeights(modelsDir string) []WeightStatus {
-	catalog := WeightCatalog()
+	return inspectWeightsWithCatalog(modelsDir, WeightCatalog())
+}
+
+func inspectWeightsWithCatalog(modelsDir string, catalog []WeightSpec) []WeightStatus {
 	out := make([]WeightStatus, 0, len(catalog))
 	for _, spec := range catalog {
 		dir := filepath.Join(modelsDir, filepath.FromSlash(spec.SubDir))
@@ -328,6 +390,7 @@ func InspectWeights(modelsDir string) []WeightStatus {
 		ws.TotalBytes = total
 		if present == len(spec.MarkerFiles) {
 			ws.Status = "ready"
+			ws.Percent = 100
 		}
 		out = append(out, ws)
 	}
