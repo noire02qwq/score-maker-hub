@@ -8,15 +8,18 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "common"))
-import cuda_probe  # noqa: E402
 
-app = FastAPI(title="score-maker-runtime-piano", version="0.1.0")
+import cuda_probe  # noqa: E402
+from proc_runner import SubprocessManager  # noqa: E402
+
+app = FastAPI(title="score-maker-runtime-piano", version="0.2.0")
 ROLE = "piano"
+_mgr = SubprocessManager()
 
 MODEL_VENV_MAP = {
     "duet": "duet-transkun",
@@ -24,6 +27,24 @@ MODEL_VENV_MAP = {
     "bytedance": "bytedance",
     "aria_amt": "aria",
 }
+
+MODEL_WORKER_MAP = {
+    "duet": "duet_worker.py",
+    "transkun": "transkun_worker.py",
+    "bytedance": "bytedance_worker.py",
+    "aria_amt": "aria_worker.py",
+}
+
+
+def resolve_venv_python(venv_name: str) -> str:
+    for cand in (
+        Path(f"/opt/venvs/{venv_name}/bin/python"),
+        Path(__file__).resolve().parent / "envs" / venv_name / ".venv" / "Scripts" / "python.exe",
+        Path(__file__).resolve().parent / "envs" / venv_name / ".venv" / "bin" / "python",
+    ):
+        if cand.is_file():
+            return str(cand)
+    return sys.executable
 
 
 class ExecuteRequest(BaseModel):
@@ -53,22 +74,18 @@ def capabilities() -> dict:
 @app.post("/internal/execute")
 def execute(req: ExecuteRequest):
     venv = MODEL_VENV_MAP.get(req.model_id)
-    if not venv:
+    worker_name = MODEL_WORKER_MAP.get(req.model_id)
+    if not venv or not worker_name:
         return JSONResponse({"error": f"unsupported model_id: {req.model_id}"}, status_code=400)
-    return JSONResponse(
-        {
-            "error": "M0 scaffold stub: runtime-piano subprocess adapter will be implemented in M3",
-            "task_id": req.task_id,
-            "model_id": req.model_id,
-            "target_venv": venv,
-        },
-        status_code=501,
-    )
+    worker = Path(__file__).resolve().parent / "adapters" / worker_name
+    py = resolve_venv_python(venv)
+    stream = _mgr.stream_ndjson(req.task_id, [py, str(worker)], req.model_dump())
+    return StreamingResponse(stream, media_type="application/x-ndjson")
 
 
 @app.post("/internal/cancel/{task_id}")
 def cancel(task_id: str) -> dict:
-    return {"task_id": task_id, "cancelled": False, "detail": "no active subprocess"}
+    return {"task_id": task_id, "cancelled": _mgr.cancel(task_id)}
 
 
 if __name__ == "__main__":
