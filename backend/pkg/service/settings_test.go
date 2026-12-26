@@ -20,6 +20,7 @@ func newTestServer(t *testing.T) (*khttp.Server, *conf.Config) {
 	tmp := t.TempDir()
 	cfg := conf.Default()
 	cfg.Paths.ModelsDir = tmp
+	cfg.Paths.UploadsDir = tmp
 	cfg.Paths.OutputsDir = tmp
 	cfg.Paths.DefaultOutputDir = tmp
 	cfg.Paths.HostOutputRoot = tmp

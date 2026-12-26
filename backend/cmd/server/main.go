@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"os"
+	"time"
 
 	"github.com/go-kratos/kratos/v2"
 
@@ -50,6 +52,12 @@ func main() {
 
 	runners := runner.NewClient(cfg.Runtimes.BandURL, cfg.Runtimes.PianoURL)
 	api := service.NewAPI(cfg, taskRepo, settingRepo, runners)
+	rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if n, err := api.Scheduler().Recover(rctx); err == nil && n > 0 {
+		log.Printf("[backend] recovered %d interrupted running task(s) back to draft", n)
+	}
+	rcancel()
+	defer api.Scheduler().Close()
 	httpSrv := server.NewHTTPServer(cfg, api)
 
 	app := kratos.New(
