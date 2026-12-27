@@ -45,6 +45,8 @@ _wheels/
 
 # 缓存与虚拟环境
 .cache/
+.pnpm-store/
+package-lock.json
 .venv/
 .venv*/
 runtimes/**/.venv/

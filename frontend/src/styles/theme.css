@@ -1,0 +1,210 @@
+/* 双旗舰硬件灵感主题：nord-stage（Nord Stage 4 红白灰） / yamaha-montage（Yamaha Montage M8x 黑蓝白） */
+
+:root,
+html[data-theme='nord-stage'] {
+  --smh-bg: #d4d8e0;
+  --smh-surface: #eaecef;
+  --smh-surface-muted: #dce0e8;
+  --smh-border: #bcc2ce;
+  --smh-text: #181a1f;
+  --smh-text-muted: #4b505c;
+  --smh-primary: #c8102e;
+  --smh-primary-hover: #a80d26;
+  --smh-accent: #d97706;
+  --smh-led-glow: rgba(200, 16, 46, 0.24);
+  --smh-sider-bg: linear-gradient(180deg, #bc122d 0%, #9b0d23 100%);
+  --smh-sider-text: #fafbfd;
+  --smh-sider-mark: #fcd34d;
+  --smh-sider-border: rgba(255, 255, 255, 0.2);
+  --smh-header-bg: linear-gradient(90deg, #b5122b 0%, #c8102e 55%, #d41936 100%);
+  --smh-header-text: #ffffff;
+  --smh-header-border: #8b0c20;
+  --smh-header-accent: #8b0c20;
+  --smh-header-tab-bg: rgba(0, 0, 0, 0.16);
+  --smh-header-tab-active-bg: #ffffff;
+  --smh-header-tab-active-text: #b5122b;
+  --smh-header-tab-active-badge-bg: rgba(181, 18, 43, 0.14);
+  --smh-header-btn-bg: rgba(255, 255, 255, 0.16);
+  --smh-header-btn-border: rgba(255, 255, 255, 0.35);
+  --smh-header-btn-hover-bg: rgba(255, 255, 255, 0.28);
+  --smh-header-btn-hover-border: rgba(255, 255, 255, 0.55);
+  --smh-hero-bg: linear-gradient(135deg, #eceef3 0%, #eedce1 55%, #e5c6cf 100%);
+  --smh-overlay-bg: rgba(212, 216, 224, 0.72);
+  --smh-overlay-card-bg: rgba(234, 236, 239, 0.92);
+  --smh-font-sans: 'LXGW WenKai', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --smh-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+}
+
+html[data-theme='yamaha-montage'] {
+  --smh-bg: #0b0d11;
+  --smh-surface: #131720;
+  --smh-surface-muted: #1a202c;
+  --smh-border: #263042;
+  --smh-text: #f4f7fb;
+  --smh-text-muted: #94a3b8;
+  --smh-primary: #2998ff;
+  --smh-primary-hover: #4daeff;
+  --smh-accent: #38bdf8;
+  --smh-led-glow: rgba(41, 152, 255, 0.28);
+  --smh-sider-bg: #131720;
+  --smh-sider-text: #2998ff;
+  --smh-sider-mark: #38bdf8;
+  --smh-sider-border: #263042;
+  --smh-header-bg: linear-gradient(90deg, #0b3b75 0%, #145ea8 55%, #1d75cc 100%);
+  --smh-header-text: #f4f7fb;
+  --smh-header-border: #1e60a8;
+  --smh-header-accent: #2998ff;
+  --smh-header-tab-bg: rgba(7, 16, 30, 0.32);
+  --smh-header-tab-active-bg: #f4f7fb;
+  --smh-header-tab-active-text: #0f4c8a;
+  --smh-header-tab-active-badge-bg: rgba(20, 94, 168, 0.16);
+  --smh-header-btn-bg: rgba(255, 255, 255, 0.14);
+  --smh-header-btn-border: rgba(125, 196, 255, 0.42);
+  --smh-header-btn-hover-bg: rgba(41, 152, 255, 0.32);
+  --smh-header-btn-hover-border: rgba(125, 196, 255, 0.72);
+  --smh-hero-bg: #131720;
+  --smh-overlay-bg: rgba(11, 13, 17, 0.74);
+  --smh-overlay-card-bg: rgba(19, 23, 32, 0.92);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--smh-bg);
+  color: var(--smh-text);
+  font-family: var(--smh-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.smh-mono {
+  font-family: var(--smh-font-mono);
+}
+
+/* 仅对正文容器应用 Heti，不干扰 Naive UI 表单/按钮/表格 */
+.heti.smh-prose {
+  max-width: none;
+  font-family: var(--smh-font-sans);
+  color: var(--smh-text);
+  line-height: 1.75;
+}
+
+.heti.smh-prose p {
+  margin-top: 0.4em;
+  margin-bottom: 0.6em;
+  color: var(--smh-text-muted);
+}
+
+.heti.smh-prose a {
+  color: var(--smh-primary);
+  border-bottom-color: var(--smh-primary);
+}
+
+/* 硬件面板细节：侧边栏品牌顶线与卡片红色立标 */
+.smh-led-bar {
+  height: 3px;
+  width: 100%;
+  background: var(--smh-primary);
+  box-shadow: 0 0 10px var(--smh-led-glow);
+}
+
+html[data-theme='nord-stage'] .n-card-header__main::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--smh-primary);
+  margin-right: 8px;
+  vertical-align: -2px;
+}
+
+/* 全局过渡动画工具类 */
+.smh-page-fade-enter-active,
+.smh-page-fade-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.smh-page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.smh-page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.smh-slide-left-enter-active,
+.smh-slide-left-leave-active,
+.smh-slide-right-enter-active,
+.smh-slide-right-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.smh-slide-left-enter-from {
+  opacity: 0;
+  transform: translateX(14px);
+}
+
+.smh-slide-left-leave-to {
+  opacity: 0;
+  transform: translateX(-14px);
+}
+
+.smh-slide-right-enter-from {
+  opacity: 0;
+  transform: translateX(-14px);
+}
+
+.smh-slide-right-leave-to {
+  opacity: 0;
+  transform: translateX(14px);
+}
+
+.smh-fade-fast-enter-active,
+.smh-fade-fast-leave-active {
+  transition: opacity 0.14s ease;
+}
+
+.smh-fade-fast-enter-from,
+.smh-fade-fast-leave-to {
+  opacity: 0;
+}
+
+.smh-list-enter-active,
+.smh-list-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.smh-list-enter-from,
+.smh-list-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.smh-list-move {
+  transition: transform 0.22s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smh-page-fade-enter-active,
+  .smh-page-fade-leave-active,
+  .smh-slide-left-enter-active,
+  .smh-slide-left-leave-active,
+  .smh-slide-right-enter-active,
+  .smh-slide-right-leave-active,
+  .smh-fade-fast-enter-active,
+  .smh-fade-fast-leave-active,
+  .smh-list-enter-active,
+  .smh-list-leave-active,
+  .smh-list-move {
+    transition: none !important;
+  }
+}

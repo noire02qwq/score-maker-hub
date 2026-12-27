@@ -42,11 +42,13 @@ flowchart LR
 
 > 避开 Windows 排除端口 `12400–13334`、`muscriptor-gui`（8080/18000/8222/5173）、`duet-gui`（14080/19000/9222/5174）。
 
-## 5. 环境红线与许可收窄
+## 5. 环境红线、工程纪律与许可收窄
 
-1. **严禁向 C 盘安装任何全局依赖**：复用本机 Go（`D:\dev\go`）、Node/npm、Docker、Conda；项目缓存落入 `.cache/`，缺失的全局工具（如 `uv`）统一装入 `D:\Tools`。
+1. **严禁向 C 盘安装任何全局依赖**：复用本机 Go（`D:\dev\go`）、Node/pnpm、Docker、Conda；项目缓存落入 `.cache/`，缺失的全局工具（如 `pnpm`、`uv`）统一装入 `D:\Tools`。
 2. **大文件忽略**：模型权重、上传音频、输出产物与缓存均由 `.gitignore` 忽略，禁止入库。
 3. **开源许可收窄**：源码统一采用 **Apache License 2.0**（对齐 `bytedance/piano_transcription`、`EleutherAI/aria-amt`）。`MuseScore 4`（GPL-3.0）仅作为外部 CLI 子进程调用。`MuScriptor`、`DuET` 官方权重为 **CC BY-NC 4.0**（非商用），不随仓库分发。
+4. **整体规格同步**：除分模块 `openspec/specs/` 外，每阶段必须同步维护面向人类阅读的整体规格书 [docs/SPEC.md](../docs/SPEC.md) 与架构边界文档 [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)。
+5. **TDD 红-绿-重构与及时分批提交**：功能代码开发严格遵循 Red → Green → Refactor（先写失败测试确认变红，再实现代码使其变绿）；每个独立子任务完成后及时做语义化原子提交，避免巨型提交。
 
 ## 6. Git 分支协作规范
 

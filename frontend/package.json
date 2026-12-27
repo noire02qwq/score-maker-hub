@@ -1,0 +1,32 @@
+{
+  "name": "score-maker-hub-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/lxgw-wenkai": "^5.1.0",
+    "@tonejs/midi": "^2.0.28",
+    "@vicons/ionicons5": "^0.13.0",
+    "heti": "^0.9.3",
+    "naive-ui": "^2.41.0",
+    "opensheetmusicdisplay": "^3.0.0",
+    "pinia": "^3.0.1",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.3",
+    "happy-dom": "^20.11.6",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^4.1.12",
+    "vue-tsc": "^2.2.8"
+  }
+}

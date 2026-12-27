@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E232E" />
+      <stop offset="100%" stop-color="#11141B" />
+    </linearGradient>
+    <linearGradient id="nordRed" x1="6" y1="34" x2="58" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E61E3B" />
+      <stop offset="55%" stop-color="#C8102E" />
+      <stop offset="100%" stop-color="#9A0B22" />
+    </linearGradient>
+    <linearGradient id="clefGold" x1="22" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF7" />
+      <stop offset="60%" stop-color="#FDE68A" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark obsidian badge -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#333B4D" stroke-width="1.5" />
+
+  <!-- Subtle staff lines behind clef -->
+  <g stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1">
+    <line x1="10" y1="16" x2="54" y2="16" />
+    <line x1="10" y1="21" x2="54" y2="21" />
+    <line x1="10" y1="26" x2="54" y2="26" />
+    <line x1="10" y1="31" x2="54" y2="31" />
+  </g>
+
+  <!-- Elegant treble clef rising behind/above Nord Lead -->
+  <path
+    d="M34.5 34.5 C34.5 29.5 38.8 26.8 41.2 29.4 C43.2 31.6 41.8 35.8 37.8 36.2 C32.6 36.8 28.6 32.6 29.2 27.1 C29.9 20.6 36.6 17.8 37.2 12.1 C37.6 8.4 35.6 6.4 33.7 7.2 C31.4 8.2 30.8 11.8 31.6 16.4 L34.9 35.8"
+    stroke="url(#clefGold)"
+    stroke-width="2.9"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="31.5" cy="36.2" r="2.2" fill="#FDE68A" />
+
+  <!-- Nord Lead Compact Synthesizer Chassis (elongated proportion) -->
+  <!-- Mahogany wood side cheeks -->
+  <rect x="6" y="37" width="4" height="17" rx="1.6" fill="#4A1A14" />
+  <rect x="54" y="37" width="4" height="17" rx="1.6" fill="#4A1A14" />
+
+  <!-- Main Nord Red top panel -->
+  <rect x="9" y="36" width="46" height="18" rx="2.2" fill="url(#nordRed)" stroke="#FF5C75" stroke-opacity="0.35" stroke-width="0.7" />
+
+  <!-- Mini OLED LED screen (classic Nord red-amber readout) -->
+  <rect x="13" y="39" width="11" height="4.2" rx="0.9" fill="#18080A" />
+  <rect x="14.5" y="40.5" width="4.5" height="1.2" rx="0.5" fill="#FF3B5C" />
+  <circle cx="21.5" cy="41.1" r="0.7" fill="#FCD34D" />
+
+  <!-- Pitch stick & mod wheel accent on left -->
+  <rect x="11.2" y="46.2" width="2.2" height="5.5" rx="0.8" fill="#2A0B11" />
+  <circle cx="12.3" cy="48.2" r="0.8" fill="#E5E7EB" />
+
+  <!-- Rotary knob row -->
+  <g fill="#1F1014" stroke="#E5E7EB" stroke-width="0.55">
+    <circle cx="28" cy="41.1" r="1.7" />
+    <circle cx="33.2" cy="41.1" r="1.7" />
+    <circle cx="38.4" cy="41.1" r="1.7" />
+    <circle cx="43.6" cy="41.1" r="1.7" />
+    <circle cx="48.8" cy="41.1" r="1.7" />
+  </g>
+  <g fill="#F87171">
+    <circle cx="28" cy="41.1" r="0.5" />
+    <circle cx="33.2" cy="41.1" r="0.5" />
+    <circle cx="38.4" cy="41.1" r="0.5" />
+    <circle cx="43.6" cy="41.1" r="0.5" />
+    <circle cx="48.8" cy="41.1" r="0.5" />
+  </g>
+
+  <!-- Keyboard bed (white keys + 2/3 black key groups) -->
+  <rect x="15.2" y="45.6" width="37.2" height="7" rx="0.8" fill="#FAFBFD" />
+  <g stroke="#CBD5E1" stroke-width="0.45">
+    <line x1="19.3" y1="45.6" x2="19.3" y2="52.6" />
+    <line x1="23.4" y1="45.6" x2="23.4" y2="52.6" />
+    <line x1="27.5" y1="45.6" x2="27.5" y2="52.6" />
+    <line x1="31.6" y1="45.6" x2="31.6" y2="52.6" />
+    <line x1="35.7" y1="45.6" x2="35.7" y2="52.6" />
+    <line x1="39.8" y1="45.6" x2="39.8" y2="52.6" />
+    <line x1="43.9" y1="45.6" x2="43.9" y2="52.6" />
+    <line x1="48.0" y1="45.6" x2="48.0" y2="52.6" />
+  </g>
+  <g fill="#181A1F">
+    <rect x="18.1" y="45.6" width="2.2" height="4.2" rx="0.35" />
+    <rect x="22.2" y="45.6" width="2.2" height="4.2" rx="0.35" />
+    <rect x="30.4" y="45.6" width="2.2" height="4.2" rx="0.35" />
+    <rect x="34.5" y="45.6" width="2.2" height="4.2" rx="0.35" />
+    <rect x="38.6" y="45.6" width="2.2" height="4.2" rx="0.35" />
+    <rect x="46.8" y="45.6" width="2.2" height="4.2" rx="0.35" />
+  </g>
+</svg>

@@ -25,7 +25,7 @@
 
 | 组件 | 上游仓库 | 许可 | 集成方式 |
 | --- | --- | --- | --- |
-| **sivan/heti** | [sivan/heti](https://github.com/sivan/heti) | MIT | npm 依赖（仅作用于 `.heti` 中文正文容器） |
+| **sivan/heti** | [sivan/heti](https://github.com/sivan/heti) | MIT | pnpm 依赖（仅作用于 `.heti` 中文正文容器） |
 | **LXGW WenKai（霞鹜文楷）** | [lxgw/LxgwWenKai](https://github.com/lxgw/LxgwWenKai) | **SIL OFL-1.1** | `@fontsource/lxgw-wenkai` 本地静态资源打包 |
 | **Naive UI** | [tusen-ai/naive-ui](https://github.com/tusen-ai/naive-ui) | MIT | Vue 3 组件库 |
 | **OpenSheetMusicDisplay** | [opensheetmusicdisplay/opensheetmusicdisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) | BSD-3-Clause | MusicXML 矢量五线谱渲染 |

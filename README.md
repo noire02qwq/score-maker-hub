@@ -1,8 +1,30 @@
-# Score Maker Hub · 聚合扒谱工作台
+<p align="center">
+  <img src="./frontend/public/favicon.svg" alt="Score Maker Hub" width="76" height="76" />
+</p>
+
+<h1 align="center">Score Maker Hub · 聚合扒谱工作台</h1>
+
+<p align="center">
+  <a href="https://vuejs.org/"><img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white" alt="Vue 3.5" /></a>
+  <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-6.2-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 6.2" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.7" /></a>
+  <a href="https://www.naiveui.com/"><img src="https://img.shields.io/badge/Naive%20UI-2.41-18A058?style=flat-square" alt="Naive UI 2.41" /></a>
+  <a href="https://pinia.vuejs.org/"><img src="https://img.shields.io/badge/Pinia-3.0-FFD859?style=flat-square&logo=pinia&logoColor=black" alt="Pinia 3.0" /></a>
+  <a href="https://pnpm.io/"><img src="https://img.shields.io/badge/pnpm-10.34-F69220?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm 10.34" /></a>
+  <br />
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.25-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.25" /></a>
+  <a href="https://go-kratos.dev/"><img src="https://img.shields.io/badge/Kratos-v2.9.2-2B579A?style=flat-square" alt="Kratos v2.9.2" /></a>
+  <a href="https://www.mysql.com/"><img src="https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql&logoColor=white" alt="MySQL 8.0" /></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11 | 3.12" /></a>
+  <a href="https://docs.astral.sh/uv/"><img src="https://img.shields.io/badge/uv-managed-DE5FE9?style=flat-square" alt="uv" /></a>
+  <a href="https://pytorch.org/"><img src="https://img.shields.io/badge/PyTorch-CUDA%20%7C%20CPU-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch CUDA | CPU" /></a>
+  <a href="https://docs.docker.com/compose/"><img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-C8102E?style=flat-square" alt="Apache-2.0 License" /></a>
+</p>
 
 聚合 **DuET**、**MuScriptor**、**Transkun**、**ByteDance Piano Transcription**、**Aria-AMT** 五大开源钢琴谱与乐队多乐器谱模型的桌面级 Web 工作台。
 
-后端采用 **Go Kratos v2**（统一路由、串行队列、状态机、硬件与 Token 门控、ZIP 导出），前端采用 **Vite + TypeScript + Vue 3 + Naive UI**（明暗双主题、**霞鹜文楷** + **sivan/heti** 中文排版规范），推理层由 **Python + uv** 最小化薄执行器承担。
+后端采用 **Go Kratos v2**（统一路由、串行队列、状态机、硬件与 Token 门控、ZIP 导出），前端采用 **Vite + TypeScript + Vue 3 + Naive UI**（**`nord-stage`** 红白灰浅色 / **`yamaha-montage`** 黑蓝白深色双旗舰硬件主题、**霞鹜文楷** + **sivan/heti** 中文排版规范），推理层由 **Python + uv** 最小化薄执行器承担。
 
 > 默认前端访问端口：**`947`**（`http://localhost:947`）。
 
@@ -41,7 +63,7 @@ powershell -File scripts\services.ps1 up -Mode docker -Gpu
 
 | 命令 | 说明 |
 | --- | --- |
-| `services.ps1 deps` | 一键安装项目依赖（复用本机 Go/Node，缺失 `uv` 装至 `D:\Tools\uv`，缓存入 `.cache/`） |
+| `services.ps1 deps` | 一键安装项目依赖（复用本机 Go/Node，缺失 `pnpm`/`uv` 装至 `D:\Tools`，缓存入 `.cache/`） |
 | `services.ps1 cuda` | 检测本机 `nvidia-smi`、Docker GPU 透传与运行时 PyTorch CUDA |
 | `services.ps1 build [-Gpu \| -CpuOnly]` | 构建 5 容器镜像 |
 | `services.ps1 up [-Mode auto\|docker\|local] [-Gpu] [-Build] [-Mock]` | 一键启动全部服务 |
@@ -53,13 +75,15 @@ powershell -File scripts\services.ps1 up -Mode docker -Gpu
 
 ## 支持的五大扒谱模型
 
-| 模型 | 定位 | 鉴权门控 | 硬件建议 | 主要产物 |
-| --- | --- | --- | --- | --- |
-| **MuScriptor** | 多乐器/乐队全曲实时扒谱 | **强依赖 `HF_TOKEN`**（CC BY-NC 4.0 Gated） | `small` CPU 可跑；`medium` 推荐 GPU；`large` 刚需 CUDA | `transcription.mid`, `notes.json`, `beat_grid.json`（可选 MusicXML/PDF） |
-| **DuET** | 钢琴演奏 → 可读五线谱 | 公开可下（CC BY-NC 4.0） | CPU 可跑（较慢），推荐 CUDA | `score.musicxml`, `score.mid`, `review.json`, `notes.json`, `frames.csv` |
-| **Transkun** | 高精度钢琴音频 → MIDI | 无需 HF Token | CPU / CUDA 均可 | `transcription.mid`, `notes.json` |
-| **ByteDance Piano** | 高分辨率钢琴 + 踏板转录 | 无需 HF Token | CPU / CUDA 均可（独立 `numpy<2.0` venv） | `transcription.mid`（含 CC64 踏板）, `notes.json` |
-| **Aria-AMT** | Seq2Seq 鲁棒钢琴转录 | 无需 Gated Token | **强推荐/刚需 CUDA**（支持 `q8` BF16 加速） | `transcription.mid`, `notes.json` |
+> 所有模型均保证至少输出一份可供 OSMD / MuseScore 阅读的 **`score.musicxml`**。制作页将原生支持的 **DuET** 与 **MuScriptor** 置顶并标注「**自带xml**」；其余模型（以及无头环境下的 MuScriptor）自动调用嫁接自 DuET 的纯 Python 非推理制谱器生成 MusicXML 4.0，标注「**适配转xml**」。
+
+| 模型 | MusicXML | 定位 | 鉴权门控 | 硬件建议 | 主要产物 |
+| --- | --- | --- | --- | --- | --- |
+| **DuET** | 自带xml | 钢琴演奏 → 可读五线谱 | 公开可下（CC BY-NC 4.0） | CPU 可跑（较慢），推荐 CUDA | `score.musicxml`, `score.mid`, `performance.mid`, `review.json`, `notes.json`, `score.npz`, `frames.csv`, `report.json`（可选 `score.pdf`） |
+| **MuScriptor** | 自带xml | 多乐器/乐队全曲实时扒谱（支持 `--format sheets`） | **强依赖 `HF_TOKEN`**（CC BY-NC 4.0 Gated） | `small` CPU 可跑；`medium` 推荐 GPU；`large` 自动半精度适配 8GB+ CUDA | `score.musicxml`, `transcription.mid`, `score.mid`, `notes.json`, `beat_grid.json`, `report.json`（有 MuseScore 4 时额外输出 `full_score.pdf` 与分谱/六线谱 PDF） |
+| **Transkun** | 适配转xml | 高精度钢琴音频 → MIDI | 无需 HF Token | CPU / CUDA 均可 | `score.musicxml`, `transcription.mid`, `notes.json`, `report.json` |
+| **ByteDance Piano** | 适配转xml | 高分辨率钢琴 + 踏板转录 | 无需 HF Token | CPU / CUDA 均可（独立 `numpy<2.0` venv） | `score.musicxml`, `transcription.mid`, `notes.json`, `pedals.json`, `report.json` |
+| **Aria-AMT** | 适配转xml | Seq2Seq 鲁棒钢琴转录 | 无需 Gated Token | **强推荐/刚需 CUDA**（支持 `q8` BF16 加速） | `score.musicxml`, `transcription.mid`, `notes.json`, `aria.log`, `transcribe.log`, `report.json` |
 
 > **大文件说明**：所有模型权重（`data/models/`）、上传音频（`data/uploads/`）与输出产物（`data/outputs/`）均已在 `.gitignore` 中忽略。可在**设置页**在线管理/下载模型本体，或通过 `scripts\services.ps1 weights all` 在本机开发时一键拉齐。
 
@@ -72,10 +96,12 @@ powershell -File scripts\services.ps1 up -Mode docker -Gpu
 
 ## 文档索引
 
-- [OpenSpec 规格总览](./openspec/project.md)
+- [整体规格书（人类可读）](./docs/SPEC.md)
+- [系统架构与分层模块边界](./docs/ARCHITECTURE.md)
+- [OpenSpec 分模块规格](./openspec/project.md)
 - [Docker 部署与运维指南](./docs/DEPLOYMENT.md)
 - [模型权重下载与 HF Token 配置](./docs/MODELS.md)
-- [本地开发与 Git 分支规范](./docs/DEVELOPMENT.md)
+- [本地开发、TDD 与提交规范](./docs/DEVELOPMENT.md)
 
 ## 开源许可
 
