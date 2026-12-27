@@ -83,4 +83,4 @@ flowchart LR
 | --- | --- | --- |
 | **M0–M4** | 已合入 `dev` / `master` | 骨架、设置与门控、串行队列与看板、双运行时推理、产物预览与 ZIP 导出 |
 | **`v0.1.0`（内测版）** | **已发布 Release** | GPU 显存自适应、全模型 MusicXML 4.0 与非重叠延音踏板、统一页眉/双主题/过渡优化、加载蒙版、使用说明与规范化文档 |
-| **`v0.2.0`（规划中）** | **SPEC / OpenSpec 待评审** | 文档纯净清理、`pressly/goose` v3 迁移（MySQL + SQLite）、`zh-CN`/`en-US` 国际化、`scripts/services.sh` 双端同步、Wails v2 桌面打包与跨平台安装包（Win 自定义目录 / macOS & Linux 默认安装） |
+| **`v0.2.0`** | **已合入 `dev`（待验收）** | 文档纯净清理、`pressly/goose` v3 迁移（MySQL + SQLite）、`zh-CN`/`en-US` 国际化、`scripts/services.sh` 双端同步、Wails v2 桌面打包与跨平台安装包（Win 自定义目录 / macOS & Linux 默认安装） |

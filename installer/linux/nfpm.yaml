@@ -1,0 +1,50 @@
+name: "score-maker-hub"
+arch: "${NFPM_ARCH}"
+platform: "linux"
+version: "${APP_VERSION}"
+section: "sound"
+priority: "optional"
+maintainer: "Score Maker Hub <dev@score-maker-hub.local>"
+description: "Multi-model music transcription desktop workbench (DuET, MuScriptor, Transkun, ByteDance Piano, Aria-AMT)"
+homepage: "https://github.com/noire02qwq/score-maker-hub"
+license: "Apache-2.0"
+
+overrides:
+  deb:
+    depends:
+      - "libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37"
+      - "libgtk-3-0"
+      - "ffmpeg"
+      - "libsndfile1"
+      - "git"
+  rpm:
+    depends:
+      - "webkit2gtk4.1"
+      - "gtk3"
+      - "ffmpeg-free"
+      - "libsndfile"
+      - "git"
+
+contents:
+  - src: "${LINUX_DIST_ROOT}/bin/ScoreMakerHub"
+    dst: "/opt/score-maker-hub/bin/ScoreMakerHub"
+    file_info:
+      mode: 0755
+  - src: "${LINUX_DIST_ROOT}/bin/smh-setup"
+    dst: "/opt/score-maker-hub/bin/smh-setup"
+    file_info:
+      mode: 0755
+  - src: "${LINUX_DIST_ROOT}/runtimes/"
+    dst: "/opt/score-maker-hub/runtimes/"
+  - src: "installer/linux/launcher.sh"
+    dst: "/usr/bin/score-maker-hub"
+    file_info:
+      mode: 0755
+  - src: "installer/linux/score-maker-hub.desktop"
+    dst: "/usr/share/applications/score-maker-hub.desktop"
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: "installer/linux/scripts/postinst.sh"
+  preremove: "installer/linux/scripts/preremove.sh"

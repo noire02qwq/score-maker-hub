@@ -1,0 +1,16 @@
+#!/bin/bash
+# macOS .pkg postinstall: initialize user-writable Application Support directory (compatible with Bash 3.2)
+set -e
+
+CONSOLE_USER="$(stat -f '%Su' /dev/console 2>/dev/null || echo "")"
+APP_DIR="/Applications/ScoreMakerHub.app"
+SETUP_BIN="${APP_DIR}/Contents/MacOS/smh-setup"
+
+if [ -n "${CONSOLE_USER}" ] && [ "${CONSOLE_USER}" != "root" ] && [ -x "${SETUP_BIN}" ]; then
+  USER_HOME="$(dscl . -read "/Users/${CONSOLE_USER}" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+  if [ -n "${USER_HOME}" ]; then
+    su - "${CONSOLE_USER}" -c "\"${SETUP_BIN}\" install --install-dir \"${APP_DIR}\" --data-root \"${USER_HOME}/Library/Application Support/ScoreMakerHub\" --skip-venvs" || true
+  fi
+fi
+
+exit 0

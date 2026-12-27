@@ -1,0 +1,108 @@
+name: Release Desktop Installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.2.0)"
+        required: true
+        default: "0.2.0"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable && corepack prepare pnpm@10.34.10 --activate
+      - name: Verify shell syntax
+        run: |
+          for f in scripts/*.sh scripts/lib/*.sh scripts/package/*.sh installer/linux/*.sh installer/linux/scripts/*.sh installer/macos/scripts/postinstall; do
+            bash -n "$f"
+          done
+      - name: Test backend, bootstrapper, and frontend
+        run: |
+          (cd backend && go test ./...)
+          (cd installer/bootstrapper && go test ./...)
+          (cd frontend && pnpm install --frozen-lockfile && pnpm test && pnpm run build)
+          python3 -m unittest discover -s runtimes/common -p "test_*.py" -v
+
+  build-windows:
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable && corepack prepare pnpm@10.34.10 --activate
+      - run: choco install nsis -y
+      - name: Build Windows NSIS installer
+        shell: pwsh
+        run: |
+          $ver = "${{ github.event.inputs.version || '0.2.0' }}"
+          ./scripts/package/build-installer.ps1 -Version $ver
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows-amd64
+          path: dist/installer/*.exe
+
+  build-macos:
+    needs: verify
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable && corepack prepare pnpm@10.34.10 --activate
+      - name: Build macOS .pkg installer
+        run: |
+          VER="${{ github.event.inputs.version || '0.2.0' }}"
+          ./scripts/package/build-installer.sh --version "$VER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-macos-arm64
+          path: dist/installer/*.pkg
+
+  build-linux:
+    needs: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable && corepack prepare pnpm@10.34.10 --activate
+      - name: Install Wails GTK/WebKit deps & nfpm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev rpm
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+      - name: Build Linux .deb and .rpm installers
+        run: |
+          VER="${{ github.event.inputs.version || '0.2.0' }}"
+          ./scripts/package/build-installer.sh --version "$VER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux-amd64
+          path: |
+            dist/installer/*.deb
+            dist/installer/*.rpm
