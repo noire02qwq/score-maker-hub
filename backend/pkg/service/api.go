@@ -76,6 +76,8 @@ func (a *API) Register(srv *khttp.Server) {
 	r.GET("/tasks/{id}/artifacts/tree", a.handleArtifactTree)
 	r.GET("/tasks/{id}/artifacts/file", a.handleArtifactFile)
 	r.GET("/tasks/{id}/artifacts/zip", a.handleArtifactZip)
+	r.GET("/fs/dirs", a.handleListDirs)
+	r.POST("/fs/mkdir", a.handleCreateDir)
 	r.PUT("/queue/reorder", a.handleReorderQueue)
 }
 

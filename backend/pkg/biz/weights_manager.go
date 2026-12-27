@@ -196,7 +196,7 @@ func (wm *WeightsManager) runDownload(ctx context.Context, spec WeightSpec, sour
 	var completedFilesBytes int64
 	for _, f := range spec.Files {
 		dst := filepath.Join(dir, f.Name)
-		if info, err := os.Stat(dst); err == nil && !info.IsDir() && info.Size() > 1024 {
+		if info, err := os.Stat(dst); err == nil && !info.IsDir() && IsValidWeightFile(f.Name, info.Size()) {
 			completedFilesBytes += info.Size()
 			continue
 		}
@@ -214,7 +214,7 @@ func (wm *WeightsManager) runDownload(ctx context.Context, spec WeightSpec, sour
 		job.activeFile = f.Name
 		wm.mu.Unlock()
 
-		n, err := wm.downloadSingleFile(ctx, url, dst, spec.RequiresHFToken, hfToken, spec.GatePageURL, spec.ID, job, completedFilesBytes)
+		n, err := wm.downloadSingleFile(ctx, url, dst, spec.RequiresHFToken, hfToken, spec.GatePageURL, spec.EstimatedMB, spec.ID, job, completedFilesBytes)
 		if err != nil {
 			if ctx.Err() != nil {
 				wm.clearIfCurrent(spec.ID, job)
@@ -235,6 +235,7 @@ func (wm *WeightsManager) downloadSingleFile(
 	useToken bool,
 	hfToken string,
 	gatePageURL string,
+	estimatedMB int,
 	id string,
 	job *downloadJob,
 	priorBytes int64,
@@ -275,6 +276,8 @@ func (wm *WeightsManager) downloadSingleFile(
 	expected := priorBytes
 	if resp.ContentLength > 0 {
 		expected += resp.ContentLength
+	} else if estimatedMB > 0 {
+		expected += int64(estimatedMB) * 1024 * 1024
 	}
 	wm.mu.Lock()
 	if wm.jobs[id] == job {
@@ -298,6 +301,9 @@ func (wm *WeightsManager) downloadSingleFile(
 				job.downloadedBytes = priorBytes + written
 				if job.expectedBytes > 0 {
 					pct := int((job.downloadedBytes * 100) / job.expectedBytes)
+					if job.downloadedBytes > 0 && pct == 0 {
+						pct = 1
+					}
 					if pct > 99 {
 						pct = 99
 					}

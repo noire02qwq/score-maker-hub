@@ -374,6 +374,19 @@ func WeightCatalog() []WeightSpec {
 	}
 }
 
+func IsValidWeightFile(name string, size int64) bool {
+	if size <= 0 {
+		return false
+	}
+	ext := strings.ToLower(filepath.Ext(name))
+	switch ext {
+	case ".json", ".txt", ".yaml", ".yml":
+		return true
+	default:
+		return size > 1024
+	}
+}
+
 func InspectWeights(modelsDir string) []WeightStatus {
 	return inspectWeightsWithCatalog(modelsDir, WeightCatalog())
 }
@@ -396,7 +409,7 @@ func inspectWeightsWithCatalog(modelsDir string, catalog []WeightSpec) []WeightS
 		var total int64
 		for _, f := range spec.MarkerFiles {
 			info, err := os.Stat(filepath.Join(dir, f))
-			if err == nil && !info.IsDir() && info.Size() > 1024 {
+			if err == nil && !info.IsDir() && IsValidWeightFile(f, info.Size()) {
 				present++
 				total += info.Size()
 			}

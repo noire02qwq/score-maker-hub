@@ -214,3 +214,91 @@ func TestWeightsManagerFriendly403Message(t *testing.T) {
 	}
 	t.Fatalf("timed out waiting for error state: %+v", wm.List())
 }
+
+func TestInspectWeightsAcceptsSmallJSONConfigAndRejectsTinyBinary(t *testing.T) {
+	modelsDir := t.TempDir()
+	duetDir := filepath.Join(modelsDir, "duet")
+	if err := os.MkdirAll(duetDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(duetDir, "config.json"), bytes.Repeat([]byte("{"), 865), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(duetDir, "model.safetensors"), bytes.Repeat([]byte("W"), 2048), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	statuses := InspectWeights(modelsDir)
+	var duetStatus *WeightStatus
+	for i := range statuses {
+		if statuses[i].ID == "duet" {
+			duetStatus = &statuses[i]
+			break
+		}
+	}
+	if duetStatus == nil || duetStatus.Status != "ready" {
+		t.Fatalf("expected duet to be ready with 865B config.json, got %+v", duetStatus)
+	}
+
+	// Tiny binary weight should still be rejected as invalid/missing
+	if IsValidWeightFile("model.safetensors", 512) {
+		t.Fatalf("expected 512B model.safetensors to be invalid")
+	}
+	if !IsValidWeightFile("config.json", 865) {
+		t.Fatalf("expected 865B config.json to be valid")
+	}
+	if IsValidWeightFile("config.json", 0) {
+		t.Fatalf("expected 0B config.json to be invalid")
+	}
+}
+
+func TestWeightsManagerChunkedTransferUsesEstimatedMB(t *testing.T) {
+	blockCh := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Deliberately do not set Content-Length (chunked response, ContentLength == -1)
+		fl, _ := w.(http.Flusher)
+		_, _ = w.Write(bytes.Repeat([]byte("Z"), 512*1024))
+		if fl != nil {
+			fl.Flush()
+		}
+		<-blockCh
+	}))
+	defer func() {
+		close(blockCh)
+		srv.Close()
+	}()
+
+	catalog := []WeightSpec{
+		{
+			ID:          "chunked-model",
+			ModelID:     ModelByteDance,
+			SubDir:      "bytedance-piano",
+			MarkerFiles: []string{"weights.pth"},
+			Files:       []WeightFile{{Name: "weights.pth", OfficialURL: srv.URL, MirrorURL: srv.URL}},
+			EstimatedMB: 2,
+		},
+	}
+
+	wm := NewWeightsManager(t.TempDir(), catalog, srv.Client())
+	if err := wm.StartDownload("chunked-model", "hf", ""); err != nil {
+		t.Fatalf("StartDownload failed: %v", err)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		list := wm.List()
+		if len(list) == 1 && list[0].Status == "downloading" && list[0].DownloadedBytes >= 512*1024 {
+			if list[0].ExpectedBytes != 2*1024*1024 {
+				t.Fatalf("expected fallback expected_bytes=%d, got %d", 2*1024*1024, list[0].ExpectedBytes)
+			}
+			if list[0].Percent <= 0 {
+				t.Fatalf("expected percent > 0 on chunked transfer, got %d", list[0].Percent)
+			}
+			wm.Cancel("chunked-model")
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	wm.Cancel("chunked-model")
+	t.Fatalf("timed out waiting for chunked progress: %+v", wm.List())
+}
