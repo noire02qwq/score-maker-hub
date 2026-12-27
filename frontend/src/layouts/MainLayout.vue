@@ -95,7 +95,7 @@ onMounted(() => {
     >
       <div class="smh-led-bar" />
       <div class="smh-brand" @click="router.push({ name: 'dashboard' })">
-        <span class="smh-brand-mark">♪</span>
+        <img src="/favicon.svg" alt="Score Maker Hub" class="smh-brand-icon" />
         <span v-if="!collapsed" class="smh-brand-text">Score Maker Hub</span>
       </div>
 
@@ -220,9 +220,13 @@ onMounted(() => {
   color: var(--smh-sider-text);
 }
 
-.smh-brand-mark {
-  font-size: 22px;
-  color: var(--smh-sider-mark);
+.smh-brand-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  display: block;
+  flex: 0 0 auto;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
 .smh-brand-text {
