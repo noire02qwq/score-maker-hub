@@ -1,6 +1,6 @@
 # Spec: 设置页、门控、权重下载与使用说明（`settings-gate`）
 
-> 返回导航：[openspec/README.md](../README.md) · 整体规格：[docs/SPEC.md](../../docs/SPEC.md)
+> 返回导航：[openspec/README.md](../../README.md) · 整体规格：[docs/SPEC.md](../../../docs/SPEC.md)
 
 ## Requirements
 

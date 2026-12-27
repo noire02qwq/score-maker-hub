@@ -1,6 +1,6 @@
 # Spec: 主页看板（`dashboard`）
 
-> 返回导航：[openspec/README.md](../README.md) · 整体规格：[docs/SPEC.md](../../docs/SPEC.md)
+> 返回导航：[openspec/README.md](../../README.md) · 整体规格：[docs/SPEC.md](../../../docs/SPEC.md)
 
 ## Requirements
 - 桌面端单屏自适应（`flex: 1 1 0; min-height: 0`），无外层全局滚动条。

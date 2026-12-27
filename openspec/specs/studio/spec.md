@@ -1,6 +1,6 @@
 # Spec: 制作工作台（`studio`）
 
-> 返回导航：[openspec/README.md](../README.md) · 整体规格：[docs/SPEC.md](../../docs/SPEC.md)
+> 返回导航：[openspec/README.md](../../README.md) · 整体规格：[docs/SPEC.md](../../../docs/SPEC.md)
 
 ## Requirements
 - 统一页眉左侧为 3 个 Tab：**配置 / 编写 / 预览**；右侧固定 **新建 / 回主页** 按钮。

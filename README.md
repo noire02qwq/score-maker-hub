@@ -5,6 +5,7 @@
 <h1 align="center">Score Maker Hub · 聚合扒谱工作台</h1>
 
 <p align="center">
+  <a href="https://github.com/noire02qwq/score-maker-hub/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/Release-v0.1.0%20%E5%86%85%E6%B5%8B%E7%89%88-C8102E?style=flat-square" alt="Release v0.1.0" /></a>
   <a href="https://vuejs.org/"><img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white" alt="Vue 3.5" /></a>
   <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-6.2-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 6.2" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.7" /></a>
@@ -22,89 +23,163 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-C8102E?style=flat-square" alt="Apache-2.0 License" /></a>
 </p>
 
-聚合 **DuET**、**MuScriptor**、**Transkun**、**ByteDance Piano Transcription**、**Aria-AMT** 五大开源钢琴谱与乐队多乐器谱模型的桌面级 Web 工作台。
+聚合 **DuET**、**MuScriptor**、**Transkun V2**、**ByteDance Piano Transcription**、**Aria-AMT** 五大开源钢琴谱与乐队多乐器谱模型的桌面级 Web 工作台（默认前端端口 **`947`**：`http://localhost:947`）。
 
-后端采用 **Go Kratos v2**（统一路由、串行队列、状态机、硬件与 Token 门控、ZIP 导出），前端采用 **Vite + TypeScript + Vue 3 + Naive UI**（**`nord-stage`** 红白灰浅色 / **`yamaha-montage`** 黑蓝白深色双旗舰硬件主题、**霞鹜文楷** + **sivan/heti** 中文排版规范），推理层由 **Python + uv** 最小化薄执行器承担。
+- **后端**：**Go 1.25 + Kratos v2**（独占全部对外 REST/SSE 路由、严格串行队列、门控、目录浏览与流式 ZIP 导出）。
+- **前端**：**Vite 6 + TypeScript + Vue 3 + Naive UI**（`nord-stage` 红白灰浅色 / `yamaha-montage` 黑蓝白深色双主题、**霞鹜文楷** + **sivan/heti**）。
+- **推理层**：**Python + `uv`** 最小化无状态薄执行器，内置 **GPU 显存自适应**与 **MusicXML 4.0（含非重叠延音踏板）**统一输出保障。
+- **规划**：下期使用 **Wails v2** 进行全依赖桌面端打包安装。
 
-> 默认前端访问端口：**`947`**（`http://localhost:947`）。
+---
+
+## 核心特性一览
+
+- **全模型统一输出 MusicXML 4.0**：`DuET` 与 `MuScriptor` 置顶并标注「`自带xml`」；其余模型（以及无头容器环境下的 MuScriptor）自动复用嫁接自 DuET 的纯 Python 非推理制谱器生成 `score.musicxml` 并标注「`适配转xml`」。
+- **完整且不重叠的延音踏板记号**：支持从 `pedals.json` 与 MIDI `CC64` 解析延音踏板，并严格吸附对齐到左手谱表（Staff 2）真实游标，杜绝同游标堆积重叠与小节末尾悬空 `start`。
+- **GPU 显存自适应（8 GB 显卡友好）**：默认启用 `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` 与 `shm_size: "2gb"`；`MuScriptor Large`（1.3B）采用 CPU 构建后转 `bfloat16`/`float16` 加载，RTX 4070 8 GB 实测峰值显存仅 **2.55 GB**；全模型支持 OOM 自动降档/回退 CPU。
+- **双旗舰硬件主题与统一页眉**：
+  - `nord-stage`（浅色 · Nord Stage 4）：哑光灰面板 + Nord Red 侧边栏与红底白字页眉。
+  - `yamaha-montage`（深色 · Yamaha Montage M8x）：曜石黑机身 + Super Knob Blue 与蓝调渐变页眉。
+  - 后端状态、主题切换与纯图标收起按钮统一收归侧边栏底部，消除双重标题。
+- **单屏自适应与流畅过渡**：除设置页外全站桌面端单屏自适应；MuScriptor 编写页采用左右双栏（左表单 + 右状态与单个 `ResizeObserver` 实时音符块轨）；内置毛玻璃加载蒙版（缩窄动图 + 循环逐字「正在加载工作区...」+ 旋转加载条），彻底消除打开任务时的旧任务闪现。
+- **严格串行队列与全格式预览导出**：任意时刻最多 1 条任务运行；支持运行中新建下一条任务、拖拽排期、停止并自动接替下一条、双次确认删除；预览页支持产物文件树、MIDI 播放 + 钢琴卷帘（点击单音试听）、MusicXML / PDF / 音频 / JSON / CSV 预览；**预览页与管理页已完成条目均支持一键导出 ZIP**。
+- **内置使用说明与在线权重管理**：设置页底部内置详细使用说明（主页有直达入口），支持 HF Token（分别提供 Small/Medium/Large 许可链接）、国内镜像（ModelScope / `hf-mirror`）、CUDA 联合检测与安全目录选择器。
+
+---
 
 ## 架构概览
 
 ```mermaid
 flowchart LR
     U[浏览器 / 下期 Wails] --> FE[frontend 容器<br/>Nginx + Vue3 + NaiveUI<br/>宿主机 :947 → :80]
-    FE -->|/api & SSE 反代| BE[backend 容器<br/>Go Kratos v2<br/>宿主机 :24000 → :8000]
-    BE --> DB[(mysql 容器<br/>MySQL 8.0<br/>宿主机 :24306 → :3306)]
-    BE -->|HTTP / SSE| W1[runtime-band<br/>Python 3.12 + uv + MuScriptor<br/>宿主机 :24201 → :8201]
-    BE -->|HTTP / NDJSON| W2[runtime-piano<br/>Python 3.11 + uv 多隔离 venv<br/>宿主机 :24202 → :8202]
+    FE -->|/api & SSE 反代| BE[backend 容器<br/>Go 1.25 Kratos v2<br/>宿主机 :24000 → :8000]
+    BE --> DB[(mysql 容器<br/>MySQL 8.0<br/>127.0.0.1:24306 → :3306)]
+    BE -->|POST /internal/execute<br/>SSE / NDJSON| W1[runtime-band<br/>Python 3.12 + uv + shm 2G<br/>MuScriptor + 可选 MuseScore 4<br/>宿主机 :24201 → :8201]
+    BE -->|POST /internal/execute<br/>NDJSON| W2[runtime-piano<br/>Python 3.11 + uv + shm 2G<br/>DuET / Transkun / ByteDance / Aria-AMT<br/>宿主机 :24202 → :8202]
     BE <--> VOL[(共享卷 /data<br/>uploads / outputs / models)]
     W1 <--> VOL
     W2 <--> VOL
 ```
 
-## 3 步一键快速启动
+---
 
-前置环境：Docker Desktop（Windows WSL2）。本项目**严禁向 C 盘安装任何全局依赖**，项目缓存自动落盘至仓库 `.cache/`，如需新装缺失工具（如 `uv`）统一目标 `D:\Tools`。
+## 仓库目录结构
 
-```powershell
-# 1. 复制配置模板（按需填入 HF_TOKEN、自定义输出根等）
-Copy-Item .env.example .env
-
-# 2. 构建 5 容器镜像（CPU 默认；有 NVIDIA GPU 可加 -Gpu）
-powershell -File scripts\services.ps1 build -Gpu
-
-# 3. 一键启动多容器（自动检查 CUDA 与端口就绪）
-powershell -File scripts\services.ps1 up -Mode docker -Gpu
+```text
+score-maker-hub/
+├── frontend/                     # Vite + TS + Vue 3 + Naive UI 前端工作台（[README](./frontend/README.md)）
+│   ├── public/favicon.svg        # 定制 Nord Lead + 高音谱号图标
+│   └── src/                      # views / layouts / components / stores / api / styles / assets
+├── backend/                      # Go 1.25 + Kratos v2 核心后端（[README](./backend/README.md)）
+│   ├── cmd/server/               # 服务入口
+│   ├── configs/ & migrations/    # 配置与 MySQL 8.0 初始化 SQL
+│   └── pkg/                      # conf / data / biz / runner / server / service
+├── runtimes/                     # Python 最小化无状态执行层（[README](./runtimes/README.md)）
+│   ├── band/                     # runtime-band：MuScriptor 0.4.0 + MuseScore 4 CLI（[README](./runtimes/band/README.md)）
+│   ├── piano/                    # runtime-piano：3 个隔离 venv × 4 钢琴模型（[README](./runtimes/piano/README.md)）
+│   └── common/                   # 共享显存自适应、CUDA 探测、MusicXML 嫁接制谱与兼容垫片（[README](./runtimes/common/README.md)）
+├── scripts/                      # Windows PowerShell 一键运维脚本（[README](./scripts/README.md)）
+│   ├── services.ps1              # 统一入口（deps/cuda/build/up/down/restart/status/logs/weights）
+│   └── lib/                      # Common / Pnpm / Uv / Cuda / Docker / Weights
+├── docs/                         # 人类可读整体设计与运维文档（[README](./docs/README.md)）
+├── openspec/                     # OpenSpec 分模块规格文档（[README](./openspec/README.md)）
+├── docker-compose.yml            # 5 容器基础编排（默认 CPU，shm_size 2G，expandable_segments）
+├── docker-compose.gpu.yml        # NVIDIA GPU 透传与 CUDA (cu126) 构建覆盖
+├── .env.example                  # 环境变量配置模板（复制为 .env 后按需修改）
+├── data/                         # 运行时共享挂载目录（uploads/outputs/models，已忽略出 Git）
+├── LICENSE                       # Apache License 2.0
+└── THIRD_PARTY_NOTICES.md        # 第三方组件与模型权重许可声明
 ```
 
-启动完成后打开：**`http://localhost:947`**
+---
 
-## 一键运维脚本（`scripts\services.ps1`）
+## 文档树导航
 
-| 命令 | 说明 |
-| --- | --- |
-| `services.ps1 deps` | 一键安装项目依赖（复用本机 Go/Node，缺失 `pnpm`/`uv` 装至 `D:\Tools`，缓存入 `.cache/`） |
-| `services.ps1 cuda` | 检测本机 `nvidia-smi`、Docker GPU 透传与运行时 PyTorch CUDA |
-| `services.ps1 build [-Gpu \| -CpuOnly]` | 构建 5 容器镜像 |
-| `services.ps1 up [-Mode auto\|docker\|local] [-Gpu] [-Build] [-Mock]` | 一键启动全部服务 |
-| `services.ps1 down` | 仅停止 `score-maker-hub`（不影响 `muscriptor-gui`、`duet-gui`） |
-| `services.ps1 restart [-Mode ...] [-Gpu]` | 重启服务 |
-| `services.ps1 status` | 查看容器/进程状态与 `/api/v1/health` |
-| `services.ps1 logs [service] [-Follow]` | 查看日志 |
-| `services.ps1 weights [model\|all\|status] [-Source hf-mirror\|hf]` | 一键预下载/校验本地模型权重至 `data/models/` |
+- **根目录总览**
+  - [README.md](./README.md)（本文档：项目全貌、目录结构、快速上手）
+  - [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)（参考项目、字体与权重许可声明）
+  - [LICENSE](./LICENSE)（Apache-2.0）
+- **整体设计与运维（[`docs/`](./docs/README.md)）**
+  - [docs/SPEC.md](./docs/SPEC.md) — 整体产品规格书（同步 `v0.1.0`）
+  - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — 系统架构、分层职责与 Python 最小边界红线
+  - [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — Docker 5 容器部署、单服务重建与故障排查
+  - [docs/MODELS.md](./docs/MODELS.md) — 7 个模型权重下载、HF Token 分仓库许可与产物说明
+  - [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) — 本地开发、TDD 红-绿-重构、测试命令与 Git 协作规范
+- **各代码层模块文档**
+  - [frontend/README.md](./frontend/README.md) — 前端目录、主题、组件与 `pnpm` 命令
+  - [backend/README.md](./backend/README.md) — 后端目录、完整 `/api/v1/*` 接口表与 Go 命令
+  - [runtimes/README.md](./runtimes/README.md) — Python 薄运行层总览与 `/internal/*` 契约
+    - [runtimes/band/README.md](./runtimes/band/README.md) — `runtime-band`（MuScriptor + MuseScore 4）
+    - [runtimes/piano/README.md](./runtimes/piano/README.md) — `runtime-piano`（3 个隔离 venv × 4 模型）
+    - [runtimes/common/README.md](./runtimes/common/README.md) — `common` 共享工具库与回归单测
+  - [scripts/README.md](./scripts/README.md) — `services.ps1` 一键脚本与子模块说明
+- **OpenSpec 分模块规格（[`openspec/`](./openspec/README.md)）**
+  - [openspec/project.md](./openspec/project.md)
+  - [workspace-shell](./openspec/specs/workspace-shell/spec.md) · [dashboard](./openspec/specs/dashboard/spec.md) · [studio](./openspec/specs/studio/spec.md) · [task-queue](./openspec/specs/task-queue/spec.md) · [settings-gate](./openspec/specs/settings-gate/spec.md) · [model-adapters](./openspec/specs/model-adapters/spec.md) · [ops-scripts](./openspec/specs/ops-scripts/spec.md)
+
+---
 
 ## 支持的五大扒谱模型
 
 > 所有模型均保证至少输出一份可供 OSMD / MuseScore 阅读的 **`score.musicxml`**。制作页将原生支持的 **DuET** 与 **MuScriptor** 置顶并标注「**自带xml**」；其余模型（以及无头环境下的 MuScriptor）自动调用嫁接自 DuET 的纯 Python 非推理制谱器生成 MusicXML 4.0，标注「**适配转xml**」。
 
-| 模型 | MusicXML | 定位 | 鉴权门控 | 硬件建议 | 主要产物 |
-| --- | --- | --- | --- | --- | --- |
-| **DuET** | 自带xml | 钢琴演奏 → 可读五线谱 | 公开可下（CC BY-NC 4.0） | CPU 可跑（较慢），推荐 CUDA | `score.musicxml`, `score.mid`, `performance.mid`, `review.json`, `notes.json`, `score.npz`, `frames.csv`, `report.json`（可选 `score.pdf`） |
-| **MuScriptor** | 自带xml | 多乐器/乐队全曲实时扒谱（支持 `--format sheets`） | **强依赖 `HF_TOKEN`**（CC BY-NC 4.0 Gated） | `small` CPU 可跑；`medium` 推荐 GPU；`large` 自动半精度适配 8GB+ CUDA | `score.musicxml`, `transcription.mid`, `score.mid`, `notes.json`, `beat_grid.json`, `report.json`（有 MuseScore 4 时额外输出 `full_score.pdf` 与分谱/六线谱 PDF） |
-| **Transkun** | 适配转xml | 高精度钢琴音频 → MIDI | 无需 HF Token | CPU / CUDA 均可 | `score.musicxml`, `transcription.mid`, `notes.json`, `report.json` |
-| **ByteDance Piano** | 适配转xml | 高分辨率钢琴 + 踏板转录 | 无需 HF Token | CPU / CUDA 均可（独立 `numpy<2.0` venv） | `score.musicxml`, `transcription.mid`, `notes.json`, `pedals.json`, `report.json` |
-| **Aria-AMT** | 适配转xml | Seq2Seq 鲁棒钢琴转录 | 无需 Gated Token | **强推荐/刚需 CUDA**（支持 `q8` BF16 加速） | `score.musicxml`, `transcription.mid`, `notes.json`, `aria.log`, `transcribe.log`, `report.json` |
+| 排序 | 模型 | MusicXML | 定位 | 鉴权门控 | 硬件建议 | 主要产物 |
+| --- | --- | --- | --- | --- | --- | --- |
+| #1 | **DuET** | `自带xml` | 钢琴音频 / 演奏 MIDI → 可读五线谱 | 公开（CC BY-NC 4.0） | CPU / CUDA 均可 | `score.musicxml`, `score.mid`, `performance.mid`, `review.json`, `notes.json`, `score.npz`, `frames.csv`, `report.json`（可选 `score.pdf`） |
+| #2 | **MuScriptor** | `自带xml` | 多乐器/乐队全曲实时扒谱（支持 `--format sheets`） | **强依赖 `HF_TOKEN`**（CC BY-NC 4.0 Gated） | `small` CPU 可跑；`medium` 推荐 GPU；`large` 自动半精度适配 8 GB+ CUDA | `score.musicxml`, `transcription.mid`, `score.mid`, `notes.json`, `beat_grid.json`, `report.json`（有 MuseScore 4 时额外输出 `full_score.pdf` 与分谱/六线谱 PDF） |
+| #3 | **Transkun V2** | `适配转xml` | 高精度钢琴音频 → MIDI | 公开（MIT） | CPU / CUDA 均可 | `score.musicxml`, `transcription.mid`, `notes.json`（有 CC64 时含 `pedals.json`）, `report.json` |
+| #4 | **ByteDance Piano** | `适配转xml` | 高分辨率钢琴 + 踏板转录 | 公开（CC BY 4.0） | CPU / CUDA 均可（独立 `numpy<2.0` venv） | `score.musicxml`（含游标对齐延音踏板）, `transcription.mid`, `notes.json`, `pedals.json`, `report.json` |
+| #5 | **Aria-AMT** | `适配转xml` | Seq2Seq 鲁棒钢琴转录 | 公开（`loubb/aria-midi`） | **刚需 CUDA**（支持 `q8` BF16 加速） | `score.musicxml`, `transcription.mid`, `notes.json`（有 CC64 时含 `pedals.json`）, `aria.log`, `transcribe.log`, `report.json` |
 
-> **大文件说明**：所有模型权重（`data/models/`）、上传音频（`data/uploads/`）与输出产物（`data/outputs/`）均已在 `.gitignore` 中忽略。可在**设置页**在线管理/下载模型本体，或通过 `scripts\services.ps1 weights all` 在本机开发时一键拉齐。
+---
 
-## 参考项目与致谢
+## 快速上手与使用流程
 
-- 本机参考 GUI 项目：`muscriptor-gui`、`duet-gui`（noire02qwq，MIT）
-- 上游模型仓库：[wei-zeng98/DuET](https://github.com/wei-zeng98/DuET)、[muscriptor/muscriptor](https://github.com/muscriptor/muscriptor)、[Yujia-Yan/Transkun](https://github.com/Yujia-Yan/Transkun)、[bytedance/piano_transcription](https://github.com/bytedance/piano_transcription)、[EleutherAI/aria-amt](https://github.com/EleutherAI/aria-amt)
-- 排版与字体：[sivan/heti](https://github.com/sivan/heti)（MIT）、[lxgw/LxgwWenKai](https://github.com/lxgw/LxgwWenKai)（SIL OFL-1.1）
-- 详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+前置环境：Docker Desktop（Windows WSL2）。本项目**严禁向 C 盘安装任何全局依赖**，项目缓存统一落入仓库 `.cache/`，缺失工具装至 `D:\Tools`。
 
-## 文档索引
+```powershell
+# 1. 复制配置模板（按需填入 HF_TOKEN、自定义输出根等）
+Copy-Item .env.example .env
 
-- [整体规格书（人类可读）](./docs/SPEC.md)
-- [系统架构与分层模块边界](./docs/ARCHITECTURE.md)
-- [OpenSpec 分模块规格](./openspec/project.md)
-- [Docker 部署与运维指南](./docs/DEPLOYMENT.md)
-- [模型权重下载与 HF Token 配置](./docs/MODELS.md)
-- [本地开发、TDD 与提交规范](./docs/DEVELOPMENT.md)
+# 2. 构建 5 容器镜像（省略参数自动探测 GPU/CPU；也可显式指定 -Gpu 或 -CpuOnly）
+powershell -File scripts\services.ps1 build
 
-## 开源许可
+# 3. 一键启动全部服务（启动后自动校验健康状态）
+powershell -File scripts\services.ps1 up -Mode docker
+```
 
-本仓库源代码采用 **Apache License 2.0**（见 [LICENSE](./LICENSE)），按参考项目中最严格的宽松代码协议收窄选用（`bytedance/piano_transcription` 与 `EleutherAI/aria-amt` 为 Apache-2.0）。
+启动后访问 **`http://localhost:947`**：
+1. **设置页**：完成 CUDA 联合检测；如需使用 MuScriptor，分别同意 Small/Medium/Large 仓库许可并填入 `HF_TOKEN`；在「模型权重下载管理」一键拉取所需权重（或命令行 `scripts\services.ps1 weights all`）。
+2. **制作页**：点击主页「开始制谱」→ 在「配置」选模型（可悬停看参数解释 `?`）、上传音频并选择输出目录 → 在「编写」调整参数并点击「开始运行」（离开页面仍后台串行运行）→ 完成后在「预览」浏览 MIDI 钢琴卷帘、MusicXML 五线谱、PDF 或导出 ZIP。
+3. **管理页**：分全部 / 配置中 / 排队运行中 / 已完成四组，支持拖拽排期、停止并自动接替下一条、已完成条目「导出 ZIP」及双次确认删除。
+
+---
+
+## 一键运维脚本（`scripts\services.ps1`）
+
+| 命令 | 说明 |
+| --- | --- |
+| `services.ps1 deps` | 一键安装前端 `pnpm`、后端 Go 依赖并准备 `uv`（缓存入 `.cache/`） |
+| `services.ps1 cuda` | 检测本机 `nvidia-smi` 与 Docker 引擎状态 |
+| `services.ps1 build [-Gpu \| -CpuOnly]` | 构建 5 容器镜像（默认自动探测 GPU） |
+| `services.ps1 up [-Mode auto\|docker\|local] [-Gpu] [-CpuOnly] [-Build] [-Mock]` | 一键启动多容器或本地开发进程 |
+| `services.ps1 down` | 仅停止 `score-maker-hub`（不影响其他项目容器） |
+| `services.ps1 restart [-Mode ...] [-Gpu]` | 先停后起 |
+| `services.ps1 status` | 查看容器状态与前后端 HTTP 健康检查 |
+| `services.ps1 logs [service] [-Follow]` | 查看并跟踪容器日志 |
+| `services.ps1 weights [status\|all\|<id>] [-Source hf-mirror\|hf]` | 预下载/校验模型权重至 `data/models/` |
+
+> **小提示**：日常仅修改前后端时，可使用 `docker compose -p score-maker-hub -f docker-compose.yml -f docker-compose.gpu.yml build frontend` + `up -d --no-deps frontend` 单独热更新，避免触发大型 Python 运行时重建。
+
+---
+
+## 参考项目、致谢与开源许可
+
+- **本机参考 GUI 项目**：`muscriptor-gui`、`duet-gui`（noire02qwq，MIT）
+- **上游模型仓库**：[wei-zeng98/DuET](https://github.com/wei-zeng98/DuET)、[muscriptor/muscriptor](https://github.com/muscriptor/muscriptor)、[Yujia-Yan/Transkun](https://github.com/Yujia-Yan/Transkun)、[bytedance/piano_transcription](https://github.com/bytedance/piano_transcription)、[EleutherAI/aria-amt](https://github.com/EleutherAI/aria-amt)
+- **排版与字体**：[sivan/heti](https://github.com/sivan/heti)（MIT）、[lxgw/LxgwWenKai](https://github.com/lxgw/LxgwWenKai)（SIL OFL-1.1）
+- **完整声明**：详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+
+本仓库源代码采用 **Apache License 2.0**（见 [LICENSE](./LICENSE)）。
 
 > **非商业提示**：本仓库不打包任何模型权重。若搭配 **MuScriptor** 或 **DuET** 的官方预训练权重使用，相关权重的许可为 **CC BY-NC 4.0（仅限非商业用途）**，且需自行遵守对应模型页的使用条款。

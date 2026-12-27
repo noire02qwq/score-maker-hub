@@ -1,6 +1,6 @@
 # Spec: 串行队列与管理页（`task-queue`）
 
-> 返回导航：[openspec/README.md](../README.md) · 整体规格：[docs/SPEC.md](../../docs/SPEC.md)
+> 返回导航：[openspec/README.md](../../README.md) · 整体规格：[docs/SPEC.md](../../../docs/SPEC.md)
 
 ## Requirements
 

@@ -1,6 +1,6 @@
 # Spec: 一键运维脚本与文档（`ops-scripts`）
 
-> 返回导航：[openspec/README.md](../README.md) · 部署指南：[docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md)
+> 返回导航：[openspec/README.md](../../README.md) · 部署指南：[docs/DEPLOYMENT.md](../../../docs/DEPLOYMENT.md)
 
 ## 1. 统一入口：`scripts/services.ps1`
 

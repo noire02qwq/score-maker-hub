@@ -1,6 +1,6 @@
 # Spec: 全局导航壳与视觉排版（`workspace-shell`）
 
-> 返回导航：[openspec/README.md](../README.md) · 整体规格：[docs/SPEC.md](../../docs/SPEC.md)
+> 返回导航：[openspec/README.md](../../README.md) · 整体规格：[docs/SPEC.md](../../../docs/SPEC.md)
 
 ## Requirements
 
