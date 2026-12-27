@@ -63,8 +63,9 @@ frontend/.vite/
 node_modules/
 dist/
 
-# 后端构建产物
+# 后端与桌面构建产物
 backend/bin/
+desktop/build/bin/
 *.exe
 *.dll
 *.so

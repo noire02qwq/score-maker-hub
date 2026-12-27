@@ -28,7 +28,14 @@ import {
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import type { WeightStatus } from '../api/client'
+import {
+  isWailsDesktop,
+  openInFileManager,
+  runDesktopDiagnostics,
+  runDesktopRepair,
+  type DiagnosticsReport,
+  type WeightStatus,
+} from '../api/client'
 import DirectoryPickerInput from '../components/common/DirectoryPickerInput.vue'
 import AppPageHeader from '../components/layout/AppPageHeader.vue'
 import { setAppLocale, type LocaleCode } from '../i18n'
@@ -49,6 +56,38 @@ const downloadSource = ref<'hf-mirror' | 'hf'>('hf-mirror')
 const savingHf = ref(false)
 const savingPath = ref(false)
 const batchDownloading = ref(false)
+const wailsDesktop = isWailsDesktop()
+const diagnostics = ref<DiagnosticsReport | null>(null)
+const repairingDesktop = ref(false)
+const torchBackendChoice = ref<'auto' | 'cpu' | 'cu126'>('auto')
+const repairMirrorChoice = ref<'cn' | 'global'>('cn')
+
+async function handleRunDiagnostics() {
+  if (!wailsDesktop) return
+  diagnostics.value = await runDesktopDiagnostics()
+}
+
+async function handleRunRepair() {
+  repairingDesktop.value = true
+  try {
+    const res = await runDesktopRepair(torchBackendChoice.value, repairMirrorChoice.value)
+    if (res?.ok) {
+      message.success(t('settings.desktopRepairOk'))
+    } else {
+      message.error(res?.error || t('settings.desktopRepairFail'))
+    }
+    await handleRunDiagnostics()
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('settings.desktopRepairFail'))
+  } finally {
+    repairingDesktop.value = false
+  }
+}
+
+async function handleOpenDataDir() {
+  const dir = diagnostics.value?.data_root || settingsStore.settings?.default_output_dir || ''
+  if (dir) await openInFileManager(dir)
+}
 
 const endpointOptions = computed(() => [
   { label: t('settings.endpointMirror'), value: 'https://hf-mirror.com' },
@@ -313,6 +352,9 @@ onMounted(async () => {
     endpointInput.value = settingsStore.settings.hf_endpoint || 'https://hf-mirror.com'
     outputDirInput.value = settingsStore.settings.default_output_dir || '/data/outputs'
   }
+  if (wailsDesktop) {
+    void handleRunDiagnostics()
+  }
   await scrollToHash(route.hash)
 })
 
@@ -565,6 +607,70 @@ onBeforeUnmount(() => {
             {{ t('settings.dlContainerToolkit') }}
           </NButton>
         </NSpace>
+      </NSpace>
+    </NCard>
+
+    <NCard v-if="wailsDesktop" id="desktop-diagnostics" :title="t('settings.desktopTitle')">
+      <template #header-extra>
+        <NSpace :size="8" align="center">
+          <NTag :type="diagnostics?.all_required_ok ? 'success' : 'warning'" size="small">
+            {{ diagnostics?.all_required_ok ? t('settings.desktopStatusOk') : t('settings.desktopStatusMissing') }}
+          </NTag>
+          <NButton size="small" @click="handleOpenDataDir">
+            <template #icon><NIcon><OpenOutline /></NIcon></template>
+            {{ t('settings.desktopOpenDataDir') }}
+          </NButton>
+          <NButton size="small" @click="handleRunDiagnostics">
+            <template #icon><NIcon><RefreshOutline /></NIcon></template>
+            {{ t('settings.desktopRecheck') }}
+          </NButton>
+        </NSpace>
+      </template>
+      <NSpace vertical :size="10">
+        <div v-if="diagnostics" class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted)">
+          <div>{{ t('settings.desktopInstallDir', { dir: diagnostics.install_dir }) }}</div>
+          <div>{{ t('settings.desktopDataRoot', { dir: diagnostics.data_root }) }}</div>
+        </div>
+        <NSpace :size="12" align="center" wrap>
+          <NRadioGroup v-model:value="torchBackendChoice" size="small">
+            <NRadioButton value="auto">{{ t('settings.desktopTorchAuto') }}</NRadioButton>
+            <NRadioButton value="cpu">{{ t('settings.desktopTorchCpu') }}</NRadioButton>
+            <NRadioButton value="cu126">{{ t('settings.desktopTorchCuda') }}</NRadioButton>
+          </NRadioGroup>
+          <NRadioGroup v-model:value="repairMirrorChoice" size="small">
+            <NRadioButton value="cn">{{ t('settings.desktopMirrorCn') }}</NRadioButton>
+            <NRadioButton value="global">{{ t('settings.desktopMirrorGlobal') }}</NRadioButton>
+          </NRadioGroup>
+          <NButton type="primary" size="small" :loading="repairingDesktop" @click="handleRunRepair">
+            {{ t('settings.desktopRepair') }}
+          </NButton>
+        </NSpace>
+        <div v-if="diagnostics?.items?.length" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px">
+          <div
+            v-for="item in diagnostics.items"
+            :key="item.id"
+            style="padding: 8px 10px; border: 1px solid var(--smh-border); border-radius: 6px; background: var(--smh-surface-muted)"
+          >
+            <NSpace justify="space-between" align="center">
+              <span style="font-weight: 600; font-size: 12.5px">{{ item.label }}</span>
+              <NTag
+                size="tiny"
+                :type="item.status === 'ok' ? 'success' : item.status === 'optional' ? 'info' : 'warning'"
+              >
+                {{
+                  item.status === 'ok'
+                    ? t('settings.desktopStatusTagOk')
+                    : item.status === 'optional'
+                      ? t('settings.desktopStatusTagOptional')
+                      : t('settings.desktopStatusTagMissing')
+                }}
+              </NTag>
+            </NSpace>
+            <div class="smh-mono" style="font-size: 11px; color: var(--smh-text-muted); margin-top: 3px; word-break: break-all">
+              {{ item.detail }}
+            </div>
+          </div>
+        </div>
       </NSpace>
     </NCard>
 

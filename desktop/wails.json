@@ -1,0 +1,18 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "ScoreMakerHub",
+  "outputfilename": "ScoreMakerHub",
+  "frontend:dir": "../frontend",
+  "frontend:install": "pnpm install",
+  "frontend:build": "pnpm run build",
+  "frontend:dev:watcher": "pnpm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Score Maker Hub"
+  },
+  "info": {
+    "productName": "Score Maker Hub",
+    "productVersion": "0.2.0",
+    "comments": "Multi-model music transcription workbench"
+  }
+}

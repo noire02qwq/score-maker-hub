@@ -44,12 +44,26 @@ def health() -> dict:
     return {"status": "ok", "role": ROLE}
 
 
+def resolve_band_python() -> str:
+    venvs_dir = os.environ.get("SMH_VENVS_DIR", "").strip()
+    if venvs_dir:
+        for cand in (
+            Path(venvs_dir) / "band" / "Scripts" / "python.exe",
+            Path(venvs_dir) / "band" / "bin" / "python",
+        ):
+            if cand.is_file():
+                return str(cand)
+    return sys.executable
+
+
 @app.get("/internal/capabilities")
 def capabilities() -> dict:
+    py = resolve_band_python()
     return {
         "role": ROLE,
-        "cuda": cuda_probe.probe_cuda(),
+        "cuda": cuda_probe.probe_cuda(torch_python=py if py != sys.executable else None),
         "venvs": ["muscriptor"],
+        "installed_venvs": ["muscriptor"] if py != sys.executable else [],
         "musescore_available": find_musescore() is not None,
     }
 
@@ -59,7 +73,7 @@ def execute(req: ExecuteRequest):
     if req.model_id != "muscriptor":
         return JSONResponse({"error": f"unsupported model_id for runtime-band: {req.model_id}"}, status_code=400)
     worker = Path(__file__).resolve().parent / "adapters" / "muscriptor_worker.py"
-    stream = _mgr.stream_ndjson(req.task_id, [sys.executable, str(worker)], req.model_dump())
+    stream = _mgr.stream_ndjson(req.task_id, [resolve_band_python(), str(worker)], req.model_dump())
     return StreamingResponse(stream, media_type="application/x-ndjson")
 
 
