@@ -41,6 +41,84 @@ export async function selectNativeDirectory(defaultPath?: string): Promise<strin
   }
 }
 
+export interface DesktopInfo {
+  version: string
+  os: string
+  arch: string
+  install_dir: string
+  data_root: string
+  data_dir: string
+  models_dir: string
+  outputs_dir: string
+  sqlite_path: string
+  api_base: string
+  setup_exe: string
+  setup_found: boolean
+}
+
+export interface DiagnosticItem {
+  id: string
+  label: string
+  status: 'ok' | 'missing' | 'optional'
+  detail: string
+  path?: string
+  required: boolean
+}
+
+export interface DiagnosticsReport {
+  os: string
+  arch: string
+  install_dir: string
+  data_root: string
+  nvidia_present: boolean
+  items: DiagnosticItem[]
+  all_required_ok: boolean
+  checked_at: string
+}
+
+export interface RepairResult {
+  ok: boolean
+  output: string
+  error?: string
+}
+
+interface WailsDesktopBridge {
+  OpenInFileManager?: (path: string) => Promise<void>
+  GetDesktopInfo?: () => Promise<DesktopInfo>
+  RunDiagnostics?: () => Promise<DiagnosticsReport>
+  RunRepair?: (torchBackend: string, mirror: string) => Promise<RepairResult>
+}
+
+function getWailsBridge(): WailsDesktopBridge | null {
+  const w = window as unknown as { go?: { main?: { App?: WailsDesktopBridge } } }
+  return w.go?.main?.App ?? null
+}
+
+export async function openInFileManager(path: string): Promise<boolean> {
+  const fn = getWailsBridge()?.OpenInFileManager
+  if (typeof fn !== 'function') return false
+  await fn(path)
+  return true
+}
+
+export async function getDesktopInfo(): Promise<DesktopInfo | null> {
+  const fn = getWailsBridge()?.GetDesktopInfo
+  if (typeof fn !== 'function') return null
+  return fn()
+}
+
+export async function runDesktopDiagnostics(): Promise<DiagnosticsReport | null> {
+  const fn = getWailsBridge()?.RunDiagnostics
+  if (typeof fn !== 'function') return null
+  return fn()
+}
+
+export async function runDesktopRepair(torchBackend: string, mirror: string): Promise<RepairResult | null> {
+  const fn = getWailsBridge()?.RunRepair
+  if (typeof fn !== 'function') return null
+  return fn(torchBackend, mirror)
+}
+
 export interface DirEntry {
   name: string
   path: string

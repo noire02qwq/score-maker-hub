@@ -23,7 +23,7 @@ import {
 } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { createDir, isWailsDesktop, listDirs, type DirEntry } from '../../api/client'
+import { createDir, isWailsDesktop, listDirs, selectNativeDirectory, type DirEntry } from '../../api/client'
 
 const props = defineProps<{
   show: boolean
@@ -112,6 +112,14 @@ async function ensureAndSelectFolderName(name: string) {
 }
 
 async function openSystemExplorer() {
+  if (wailsDesktop) {
+    const picked = await selectNativeDirectory(current.value || undefined)
+    if (picked) {
+      emit('select', picked)
+      emit('update:show', false)
+    }
+    return
+  }
   const w = window as unknown as {
     showDirectoryPicker?: (opts?: { mode?: string }) => Promise<{ name?: string }>
   }

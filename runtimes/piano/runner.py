@@ -37,11 +37,20 @@ MODEL_WORKER_MAP = {
 
 
 def resolve_venv_python(venv_name: str) -> str:
-    for cand in (
+    candidates: list[Path] = []
+    venvs_dir = os.environ.get("SMH_VENVS_DIR", "").strip()
+    if venvs_dir:
+        base = Path(venvs_dir) / venv_name
+        candidates.extend([
+            base / "Scripts" / "python.exe",
+            base / "bin" / "python",
+        ])
+    candidates.extend([
         Path(f"/opt/venvs/{venv_name}/bin/python"),
         Path(__file__).resolve().parent / "envs" / venv_name / ".venv" / "Scripts" / "python.exe",
         Path(__file__).resolve().parent / "envs" / venv_name / ".venv" / "bin" / "python",
-    ):
+    ])
+    for cand in candidates:
         if cand.is_file():
             return str(cand)
     return sys.executable
@@ -65,7 +74,7 @@ def health() -> dict:
 @app.get("/internal/capabilities")
 def capabilities() -> dict:
     all_venvs = sorted(set(MODEL_VENV_MAP.values()))
-    installed = [v for v in all_venvs if Path(f"/opt/venvs/{v}/bin/python").is_file()]
+    installed = [v for v in all_venvs if resolve_venv_python(v) != sys.executable]
     probe_py = resolve_venv_python("duet-transkun")
     return {
         "role": ROLE,
