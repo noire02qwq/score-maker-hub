@@ -45,7 +45,7 @@ onBeforeUnmount(() => {
           type="primary"
           size="large"
           class="smh-cta"
-          @click="router.push({ name: 'studio' })"
+          @click="router.push({ name: 'studio', query: { new: '1' } })"
         >
           <template #icon>
             <NIcon><MusicalNotesOutline /></NIcon>

@@ -49,6 +49,9 @@ export const useStudioStore = defineStore('studio', () => {
   }
 
   function applyEvent(ev: TaskEvent) {
+    if (currentTask.value && ev.task_id && ev.task_id !== currentTask.value.id) {
+      return
+    }
     if (ev.type === 'beat_grid' && ev.beat_grid) {
       beatGrid.value = ev.beat_grid
       return
@@ -132,6 +135,7 @@ export const useStudioStore = defineStore('studio', () => {
   }
 
   async function uploadAndCreateDraft(file: File, nextModelId: string, parentDir: string) {
+    disconnectSSE()
     const task = await uploadTaskDraft(file, nextModelId, parentDir)
     currentTask.value = task
     modelId.value = task.model_id

@@ -100,4 +100,32 @@ describe('studio store', () => {
     expect(store.currentTask?.status).toBe('draft')
     expect(store.liveProgress).toBe(0)
   })
+
+  it('ignores SSE events from a different task and detaches cleanly via resetDraft', () => {
+    const store = useStudioStore()
+    store.currentTask = {
+      id: 't-active',
+      name: 'Active',
+      model_id: 'duet',
+      status: 'running',
+      input_filename: 'Active.wav',
+      input_path: '',
+      output_parent_dir: '',
+      output_dir: '',
+      progress: 40,
+      stage_text: '运行中',
+      created_at: '',
+      updated_at: '',
+    }
+    store.liveProgress = 40
+    store.applyEvent({ type: 'progress', task_id: 't-other', status: 'running', progress: 99, stage: 'stale', timestamp: '' })
+    expect(store.liveProgress).toBe(40)
+    expect(store.currentTask?.progress).toBe(40)
+
+    store.resetDraft('bytedance')
+    expect(store.currentTask).toBeNull()
+    expect(store.modelId).toBe('bytedance')
+    expect(store.liveProgress).toBe(0)
+    expect(store.isBusy).toBe(false)
+  })
 })

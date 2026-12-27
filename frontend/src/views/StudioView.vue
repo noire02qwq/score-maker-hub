@@ -59,11 +59,12 @@ const acceptExts = computed(() => {
 })
 
 const derivedTaskName = computed(() => {
-  if (studioStore.currentTask?.name) return studioStore.currentTask.name
-  if (!selectedFile.value) return ''
-  const raw = selectedFile.value.name
-  const dot = raw.lastIndexOf('.')
-  return dot > 0 ? raw.slice(0, dot) : raw
+  if (selectedFile.value) {
+    const raw = selectedFile.value.name
+    const dot = raw.lastIndexOf('.')
+    return dot > 0 ? raw.slice(0, dot) : raw
+  }
+  return studioStore.currentTask?.name || ''
 })
 
 function selectModel(m: ModelSpec) {
@@ -71,7 +72,15 @@ function selectModel(m: ModelSpec) {
     message.warning(m.disabled_reason || '该模型当前不可用')
     return
   }
-  if (studioStore.isBusy) return
+  if (studioStore.isBusy || studioStore.currentTask?.status === 'completed') {
+    const wasBusy = studioStore.isBusy
+    studioStore.resetDraft(m.id)
+    void router.replace({ name: 'studio', query: { tab: 'config' } })
+    if (wasBusy) {
+      message.info('原任务仍在后台运行，已切换为新建下一条任务配置（启动后自动串行排队）')
+    }
+    return
+  }
   studioStore.modelId = m.id
   studioStore.modelConfig = {}
 }
@@ -148,8 +157,12 @@ function handleNewTask() {
 }
 
 watch(
-  () => [route.query.task, route.query.tab],
-  async ([taskId, tab]) => {
+  () => [route.query.task, route.query.tab, route.query.new],
+  async ([taskId, tab, isNew]) => {
+    if (isNew === '1') {
+      handleNewTask()
+      return
+    }
     if (typeof tab === 'string' && tab) activeTab.value = tab
     if (typeof taskId === 'string' && taskId && taskId !== studioStore.currentTask?.id) {
       try {
@@ -163,6 +176,10 @@ watch(
 
 onMounted(async () => {
   await Promise.all([settingsStore.loadAll(), studioStore.loadInstruments()])
+  if (route.query.new === '1') {
+    handleNewTask()
+    return
+  }
   const qTask = route.query.task
   if (typeof qTask === 'string' && qTask) {
     try {
@@ -206,6 +223,14 @@ onBeforeUnmount(() => {
       <div v-if="activeTab === 'config'" class="smh-studio-pane">
         <div class="smh-config-grid">
           <div class="smh-studio-scroll">
+            <NAlert
+              v-if="studioStore.isBusy"
+              type="info"
+              :bordered="false"
+              style="margin-bottom: 10px"
+            >
+              当前任务正在后台运行；直接点击任意模型或上传新音频即可新建下一条任务并排入串行队列。
+            </NAlert>
             <div class="heti smh-prose" style="margin-bottom: 10px; font-size: 13px">
               <p style="margin: 0">
                 第一步选择扒谱模型，上传音频（DuET 额外支持演奏 MIDI），并设置输出目录父路径。
