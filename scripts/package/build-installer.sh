@@ -76,8 +76,14 @@ if [ "${OS_NAME}" = "linux" ]; then
   export LINUX_DIST_ROOT="${DIST_ROOT}"
   DEB_FILE="${OUT_DIR}/score-maker-hub_${VERSION}_${ARCH_NAME}.deb"
   RPM_FILE="${OUT_DIR}/score-maker-hub-${VERSION}.${ARCH_NAME}.rpm"
-  (cd "${SMH_REPO_ROOT}" && nfpm pkg -f installer/linux/nfpm.yaml -p deb -t "${DEB_FILE}")
-  (cd "${SMH_REPO_ROOT}" && nfpm pkg -f installer/linux/nfpm.yaml -p rpm -t "${RPM_FILE}")
+  RENDERED_NFPM="${OUT_DIR}/nfpm.${ARCH_NAME}.yaml"
+  sed -e "s|\${APP_VERSION}|${VERSION}|g" \
+      -e "s|\${NFPM_ARCH}|${ARCH_NAME}|g" \
+      -e "s|\${LINUX_DIST_ROOT}|${DIST_ROOT}|g" \
+      "${SMH_REPO_ROOT}/installer/linux/nfpm.yaml" > "${RENDERED_NFPM}"
+  (cd "${SMH_REPO_ROOT}" && nfpm pkg -f "${RENDERED_NFPM}" -p deb -t "${DEB_FILE}")
+  (cd "${SMH_REPO_ROOT}" && nfpm pkg -f "${RENDERED_NFPM}" -p rpm -t "${RPM_FILE}")
+  rm -f "${RENDERED_NFPM}"
   cp -f "${DEB_FILE}" "${RPM_FILE}" "${RELEASE_DIR}/"
   echo "Linux 安装包已生成: ${DEB_FILE} 与 ${RPM_FILE} (并已同步至 ${RELEASE_DIR}/)"
   exit 0
