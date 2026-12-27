@@ -151,9 +151,19 @@ def main() -> int:
     out.write(str(out_midi))
     from midi_to_musicxml import convert_midi_to_musicxml, extract_midi_notes
 
-    parsed_notes = extract_midi_notes(out_midi)["notes"]
+    parsed = extract_midi_notes(out_midi)
+    parsed_notes = parsed["notes"]
+    parsed_pedals = parsed.get("pedals") or []
     (output_dir / "notes.json").write_text(json.dumps(parsed_notes, ensure_ascii=False, indent=2), encoding="utf-8")
-    xml_meta = convert_midi_to_musicxml(out_midi, output_dir / "score.musicxml", title=input_path.stem, mode="piano")
+    if parsed_pedals:
+        (output_dir / "pedals.json").write_text(json.dumps(parsed_pedals, ensure_ascii=False, indent=2), encoding="utf-8")
+    xml_meta = convert_midi_to_musicxml(
+        out_midi,
+        output_dir / "score.musicxml",
+        title=input_path.stem,
+        mode="piano",
+        pedals=parsed_pedals or None,
+    )
     (output_dir / "report.json").write_text(
         json.dumps(
             {
@@ -163,9 +173,11 @@ def main() -> int:
                 "segment_size": seg_size,
                 "segment_hop_size": seg_hop,
                 "note_count": len(notes),
+                "pedal_count": len(parsed_pedals),
                 "musicxml_file": "score.musicxml",
                 "musicxml_source": "grafted_duet_engraver",
                 "musicxml_measures": xml_meta["measures"],
+                "musicxml_pedals": xml_meta["pedals"],
             },
             ensure_ascii=False,
             indent=2,

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from fractions import Fraction as F
+import json
 import math
 from pathlib import Path
 from typing import Any
@@ -311,16 +312,31 @@ def extract_midi_notes(midi_path: Path | str) -> dict[str, Any]:
                 break
         return base_sec + ((target_tick - base_tick) / tpb) * (us / 1_000_000.0)
 
+    def sec_to_beat(target_sec: float) -> float:
+        if target_sec <= 0:
+            return 0.0
+        base_tick, base_sec, us = tempo_anchors[0]
+        for at_tick, at_sec, at_us in tempo_anchors:
+            if at_sec <= target_sec:
+                base_tick, base_sec, us = at_tick, at_sec, at_us
+            else:
+                break
+        beat_sec = max(1e-6, us / 1_000_000.0)
+        return (base_tick / tpb) + (target_sec - base_sec) / beat_sec
+
     bpm = round(60_000_000.0 / max(1, merged_tempos[0][1]), 2)
     notes: list[dict[str, Any]] = []
+    pedals: list[dict[str, Any]] = []
     tracks_meta: list[dict[str, Any]] = []
     idx = 0
+    max_note_tick = 0
 
     for ti, tr in enumerate(mid.tracks):
         tick = 0
         tr_name = ""
         ch_program: dict[int, int] = {}
         active: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
+        open_pedal_tick: dict[int, int] = {}
         tr_note_count = 0
 
         for msg in tr:
@@ -329,6 +345,23 @@ def extract_midi_notes(midi_path: Path | str) -> dict[str, Any]:
                 tr_name = msg.name.strip()
             elif msg.type == "program_change":
                 ch_program[int(msg.channel)] = int(msg.program)
+            elif msg.type == "control_change" and int(msg.control) == 64:
+                ch = int(msg.channel)
+                if int(msg.value) >= 64:
+                    if ch not in open_pedal_tick:
+                        open_pedal_tick[ch] = tick
+                else:
+                    if ch in open_pedal_tick:
+                        st = open_pedal_tick.pop(ch)
+                        if tick > st:
+                            pedals.append(
+                                {
+                                    "onset_time": round(tick_to_sec(st), 4),
+                                    "offset_time": round(tick_to_sec(tick), 4),
+                                    "start_beat": st / tpb,
+                                    "end_beat": tick / tpb,
+                                }
+                            )
             elif msg.type == "note_on" and int(msg.velocity) > 0:
                 key = (int(msg.channel), int(msg.note))
                 active[key].append((tick, int(msg.velocity)))
@@ -338,6 +371,8 @@ def extract_midi_notes(midi_path: Path | str) -> dict[str, Any]:
                     continue
                 start_tick, vel = active[key].pop(0)
                 end_tick = max(start_tick + 1, tick)
+                if end_tick > max_note_tick:
+                    max_note_tick = end_tick
                 ch, pitch = key
                 is_drum = ch == 9
                 prog = ch_program.get(ch, 0)
@@ -360,10 +395,23 @@ def extract_midi_notes(midi_path: Path | str) -> dict[str, Any]:
                 idx += 1
                 tr_note_count += 1
 
+        # 关闭音轨末尾尚未抬起的踏板事件
+        for ch, st in open_pedal_tick.items():
+            end_t = max(st + 1, tick, max_note_tick)
+            pedals.append(
+                {
+                    "onset_time": round(tick_to_sec(st), 4),
+                    "offset_time": round(tick_to_sec(end_t), 4),
+                    "start_beat": st / tpb,
+                    "end_beat": end_t / tpb,
+                }
+            )
+
         if tr_note_count > 0:
             tracks_meta.append({"index": ti, "name": tr_name or f"Track {ti + 1}", "note_count": tr_note_count})
 
     notes.sort(key=lambda n: (n["start_beat"], n["instrument"], n["pitch"]))
+    pedals.sort(key=lambda p: (p["start_beat"], p["end_beat"]))
     for i, n in enumerate(notes):
         n["index"] = i
 
@@ -373,7 +421,158 @@ def extract_midi_notes(midi_path: Path | str) -> dict[str, Any]:
         "beat_type": beat_type,
         "tracks": tracks_meta,
         "notes": notes,
+        "pedals": pedals,
+        "tempo_anchors": tempo_anchors,
+        "tpb": tpb,
+        "_sec_to_beat": sec_to_beat,
     }
+
+
+def _load_pedal_spans(
+    pedals: list[dict[str, Any]] | None,
+    pedals_path: Path | str | None,
+    midi_path: Path | str,
+    parsed: dict[str, Any],
+    bpm: float,
+    max_beats: float,
+    grid: int = 4,
+) -> list[tuple[F, F]]:
+    """按优先级加载延音踏板区间（beats 量化至 1/grid 拍）：显式参数 > pedals_path > 同目录 pedals.json > MIDI CC64。"""
+    raw_items: list[dict[str, Any]] | None = None
+    if pedals is not None:
+        raw_items = list(pedals)
+    else:
+        cand_path: Path | None = None
+        if pedals_path is not None:
+            p = Path(pedals_path)
+            if p.is_file():
+                cand_path = p
+        else:
+            sibling = Path(midi_path).parent / "pedals.json"
+            if sibling.is_file():
+                cand_path = sibling
+        if cand_path is not None:
+            try:
+                loaded = json.loads(cand_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, list):
+                    raw_items = loaded
+            except Exception:  # noqa: BLE001
+                raw_items = None
+    if raw_items is None:
+        raw_items = list(parsed.get("pedals") or [])
+
+    if not raw_items:
+        return []
+
+    sec_to_beat = parsed.get("_sec_to_beat")
+
+    def to_beat_sec(val: float) -> float:
+        if callable(sec_to_beat):
+            return float(sec_to_beat(val))
+        return val * (max(1.0, bpm) / 60.0)
+
+    spans: list[tuple[F, F]] = []
+    cap = F(max(1, int(math.ceil(max_beats * grid))), grid)
+    step = F(1, grid)
+
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        sb: float | None = None
+        eb: float | None = None
+        if item.get("start_beat") is not None and item.get("end_beat") is not None:
+            try:
+                sb = float(item["start_beat"])
+                eb = float(item["end_beat"])
+            except (TypeError, ValueError):
+                continue
+        else:
+            raw_on = item.get("onset_time", item.get("start_time", item.get("start")))
+            raw_off = item.get("offset_time", item.get("end_time", item.get("end")))
+            if raw_on is None or raw_off is None:
+                continue
+            try:
+                on_s = float(raw_on)
+                off_s = float(raw_off)
+            except (TypeError, ValueError):
+                continue
+            if off_s <= on_s or off_s <= 0:
+                continue
+            sb = to_beat_sec(max(0.0, on_s))
+            eb = to_beat_sec(off_s)
+
+        if sb is None or eb is None or eb <= sb:
+            continue
+        q_on = max(F(0), min(cap - step, F(round(sb * grid), grid)))
+        q_off = max(q_on + step, min(cap, F(round(eb * grid), grid)))
+        if q_off > q_on:
+            spans.append((q_on, q_off))
+
+    if not spans:
+        return []
+
+    spans.sort(key=lambda x: (x[0], x[1]))
+    # 合并重叠区间，但保留恰好首尾相接的踩踏切换点以便输出 type="change"
+    merged: list[tuple[F, F]] = [spans[0]]
+    for s, e in spans[1:]:
+        ps, pe = merged[-1]
+        if s < pe:
+            merged[-1] = (ps, max(pe, e))
+        else:
+            merged.append((s, e))
+    return merged
+
+
+def _build_pedal_directions_by_measure(
+    spans: list[tuple[F, F]],
+    beats_per_bar: int,
+    num_measures: int,
+) -> dict[int, list[tuple[F, str]]]:
+    """将量化后的踏板区间转换为按小节索引的 (小节内拍位置, start|change|stop) 事件列表。"""
+    if not spans:
+        return {}
+    events: list[tuple[F, str]] = []
+    for i, (s, e) in enumerate(spans):
+        prev_end = spans[i - 1][1] if i > 0 else None
+        if prev_end is not None and s == prev_end:
+            events.append((s, "change"))
+        else:
+            events.append((s, "start"))
+        next_start = spans[i + 1][0] if i + 1 < len(spans) else None
+        if next_start is None or e != next_start:
+            events.append((e, "stop"))
+
+    by_bar: dict[int, list[tuple[F, str]]] = defaultdict(list)
+    total_beats = F(num_measures * beats_per_bar)
+    for beat, kind in events:
+        if beat < 0:
+            continue
+        if beat >= total_beats:
+            by_bar[num_measures].append((F(beats_per_bar), kind))
+            continue
+        bar_idx = int(beat // beats_per_bar) + 1
+        bar_idx = max(1, min(num_measures, bar_idx))
+        local = beat - F((bar_idx - 1) * beats_per_bar)
+        by_bar[bar_idx].append((local, kind))
+
+    for bar_idx in by_bar:
+        by_bar[bar_idx].sort(key=lambda x: (x[0], 0 if x[1] == "stop" else 1 if x[1] == "change" else 2))
+    return by_bar
+
+
+def _render_pedal_direction_xml(kind: str, staff_num: int) -> list[str]:
+    sound_val = "no" if kind == "stop" else "yes"
+    lines = [
+        '      <direction placement="below">',
+        "        <direction-type>",
+        f'          <pedal type="{kind}" line="yes" sign="yes"/>',
+        "        </direction-type>",
+    ]
+    if staff_num > 0:
+        lines.append(f"        <staff>{staff_num}</staff>")
+    lines.append(f'        <sound damper-pedal="{sound_val}"/>')
+    lines.append("      </direction>")
+    return lines
 
 
 def _quantize_events(raw_notes: list[dict[str, Any]], grid: int = 4) -> list[dict[str, Any]]:
@@ -469,12 +668,19 @@ def _render_staff_measure_xml(
     voice_num: int,
     sp: Speller,
     is_percussion: bool,
+    pedal_events: list[tuple[F, str]] | None = None,
 ) -> list[str]:
-    """渲染单谱表一个小节内的 MusicXML <note> 元素。"""
+    """渲染单谱表一个小节内的 MusicXML <note> 与可选踏板 <direction> 元素。"""
     lines: list[str] = []
     acc_state: dict[tuple[str, int], int] = {}
+    p_evs = list(pedal_events or [])
+    p_idx = 0
 
     for pc in pieces:
+        while p_idx < len(p_evs) and p_evs[p_idx][0] <= pc["s"]:
+            lines.extend(_render_pedal_direction_xml(p_evs[p_idx][1], staff_num))
+            p_idx += 1
+
         dur = max(1, int(pc["d"] * DIV))
         ntype, dots = type_of(pc["d"])
         ev = pc["ev"]
@@ -538,6 +744,10 @@ def _render_staff_measure_xml(
                     lines.append('          <tied type="start"/>')
                 lines.append("        </notations>")
             lines.append("      </note>")
+
+    while p_idx < len(p_evs):
+        lines.extend(_render_pedal_direction_xml(p_evs[p_idx][1], staff_num))
+        p_idx += 1
     return lines
 
 
@@ -560,8 +770,10 @@ def convert_midi_to_musicxml(
     title: str = "Score",
     mode: str = "piano",
     beat_grid: dict[str, Any] | None = None,
+    pedals: list[dict[str, Any]] | None = None,
+    pedals_path: Path | str | None = None,
 ) -> dict[str, Any]:
-    """将 MIDI 文件转换为完整可读的 MusicXML 4.0 文档并返回统计信息。"""
+    """将 MIDI 文件转换为完整可读的 MusicXML 4.0 文档并返回统计信息（自动写入踏板记号）。"""
     parsed = extract_midi_notes(midi_path)
     bpm = float((beat_grid or {}).get("bpm") or parsed["bpm"] or 120.0)
     if bpm <= 0:
@@ -598,6 +810,15 @@ def convert_midi_to_musicxml(
 
     max_beat = max((float(n["end_beat"]) for n in notes), default=0.0)
     num_measures = max(1, int(math.ceil(max_beat / beats_per_bar))) if max_beat > 0 else 1
+    pedal_spans = _load_pedal_spans(
+        pedals=pedals,
+        pedals_path=pedals_path,
+        midi_path=midi_path,
+        parsed=parsed,
+        bpm=bpm,
+        max_beats=float(num_measures * beats_per_bar),
+    )
+    pedal_by_bar = _build_pedal_directions_by_measure(pedal_spans, beats_per_bar, num_measures)
 
     out: list[str] = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -674,10 +895,30 @@ def convert_midi_to_musicxml(
                 lh_pieces = _layout_measure_pieces(lh_evs, lo, hi, beats_per_bar)
                 out.extend(_render_staff_measure_xml(rh_pieces, 1, 1, sp, False))
                 out.append(f"      <backup><duration>{bar_div}</duration></backup>")
-                out.extend(_render_staff_measure_xml(lh_pieces, 2, 2, sp, False))
+                out.extend(
+                    _render_staff_measure_xml(
+                        lh_pieces,
+                        2,
+                        2,
+                        sp,
+                        False,
+                        pedal_events=pedal_by_bar.get(m) if pt["id"] == "P1" else None,
+                    )
+                )
             else:
                 pieces = _layout_measure_pieces(single_evs, lo, hi, beats_per_bar)
-                out.extend(_render_staff_measure_xml(pieces, 0, 1, sp, bool(pt["is_drum"])))
+                out.extend(
+                    _render_staff_measure_xml(
+                        pieces,
+                        0,
+                        1,
+                        sp,
+                        bool(pt["is_drum"]),
+                        pedal_events=(
+                            pedal_by_bar.get(m) if (not pt["is_drum"] and mode == "piano") else None
+                        ),
+                    )
+                )
 
             if m == num_measures:
                 out.append('      <barline location="right"><bar-style>light-heavy</bar-style></barline>')
@@ -694,6 +935,7 @@ def convert_midi_to_musicxml(
         "measures": num_measures,
         "parts": len(parts),
         "notes": len(notes),
+        "pedals": len(pedal_spans),
         "fifths": fifths,
         "bpm": bpm,
         "beats_per_bar": beats_per_bar,

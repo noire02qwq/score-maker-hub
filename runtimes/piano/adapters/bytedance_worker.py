@@ -134,7 +134,13 @@ def main() -> int:
     emit({"type": "progress", "progress": 92, "stage": "生成 MusicXML 乐谱产物"})
     from midi_to_musicxml import convert_midi_to_musicxml
 
-    xml_meta = convert_midi_to_musicxml(out_midi, output_dir / "score.musicxml", title=input_path.stem, mode="piano")
+    xml_meta = convert_midi_to_musicxml(
+        out_midi,
+        output_dir / "score.musicxml",
+        title=input_path.stem,
+        mode="piano",
+        pedals_path=output_dir / "pedals.json",
+    )
     (output_dir / "report.json").write_text(
         json.dumps(
             {
@@ -146,6 +152,7 @@ def main() -> int:
                 "musicxml_file": "score.musicxml",
                 "musicxml_source": "grafted_duet_engraver",
                 "musicxml_measures": xml_meta["measures"],
+                "musicxml_pedals": xml_meta["pedals"],
             },
             ensure_ascii=False,
             indent=2,

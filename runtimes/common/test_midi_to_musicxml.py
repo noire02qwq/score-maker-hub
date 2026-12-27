@@ -142,6 +142,107 @@ class TestMidiToMusicXml(unittest.TestCase):
             ET.fromstring(raw)
             self.assertIn("<rest/>", raw)
 
+    def test_convert_piano_midi_with_pedals_json_and_change(self) -> None:
+        if not self._has_mido():
+            self.skipTest("mido not installed in host python")
+        import json
+        import mido
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mid_path = Path(tmp) / "transcription.mid"
+            pedals_path = Path(tmp) / "pedals.json"
+            xml_path = Path(tmp) / "score.musicxml"
+
+            mid = mido.MidiFile(ticks_per_beat=480)
+            tr = mido.MidiTrack()
+            mid.tracks.append(tr)
+            tr.append(mido.MetaMessage("set_tempo", tempo=500000, time=0))  # 120 BPM = 0.5s/beat
+            tr.append(mido.MetaMessage("time_signature", numerator=4, denominator=4, time=0))
+            tr.append(mido.Message("note_on", note=48, velocity=80, time=0))
+            tr.append(mido.Message("note_off", note=48, velocity=0, time=480 * 4))
+            tr.append(mido.Message("note_on", note=55, velocity=80, time=0))
+            tr.append(mido.Message("note_off", note=55, velocity=0, time=480 * 4))
+            mid.save(str(mid_path))
+
+            # Adjacent pedal spans: 0.0-2.0s (beats 0..4), 2.0-3.5s (beats 4..7)
+            pedals_path.write_text(
+                json.dumps(
+                    [
+                        {"onset_time": 0.0, "offset_time": 2.0},
+                        {"onset_time": 2.0, "offset_time": 3.5},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            meta = mx.convert_midi_to_musicxml(
+                mid_path, xml_path, title="Pedal Demo", mode="piano", pedals_path=pedals_path
+            )
+            self.assertEqual(meta["pedals"], 2)
+            raw = xml_path.read_text(encoding="utf-8")
+            ET.fromstring(raw)
+            self.assertIn('<pedal type="start" line="yes" sign="yes"/>', raw)
+            self.assertIn('<pedal type="change" line="yes" sign="yes"/>', raw)
+            self.assertIn('<pedal type="stop" line="yes" sign="yes"/>', raw)
+            self.assertIn('<sound damper-pedal="yes"/>', raw)
+            self.assertIn('<sound damper-pedal="no"/>', raw)
+            self.assertIn("<staff>2</staff>", raw)
+
+    def test_convert_piano_midi_auto_discovers_sibling_pedals_json(self) -> None:
+        if not self._has_mido():
+            self.skipTest("mido not installed in host python")
+        import json
+        import mido
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mid_path = Path(tmp) / "transcription.mid"
+            pedals_path = Path(tmp) / "pedals.json"
+            xml_path = Path(tmp) / "score.musicxml"
+
+            mid = mido.MidiFile(ticks_per_beat=480)
+            tr = mido.MidiTrack()
+            mid.tracks.append(tr)
+            tr.append(mido.MetaMessage("set_tempo", tempo=500000, time=0))
+            tr.append(mido.Message("note_on", note=60, velocity=80, time=0))
+            tr.append(mido.Message("note_off", note=60, velocity=0, time=480 * 4))
+            mid.save(str(mid_path))
+
+            pedals_path.write_text(json.dumps([{"onset_time": 0.5, "offset_time": 1.5}]), encoding="utf-8")
+            meta = mx.convert_midi_to_musicxml(mid_path, xml_path, title="Auto Pedal", mode="piano")
+            self.assertEqual(meta["pedals"], 1)
+            raw = xml_path.read_text(encoding="utf-8")
+            ET.fromstring(raw)
+            self.assertIn('<pedal type="start"', raw)
+            self.assertIn('<pedal type="stop"', raw)
+
+    def test_convert_piano_midi_falls_back_to_cc64(self) -> None:
+        if not self._has_mido():
+            self.skipTest("mido not installed in host python")
+        import mido
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mid_path = Path(tmp) / "cc64.mid"
+            xml_path = Path(tmp) / "score.musicxml"
+
+            mid = mido.MidiFile(ticks_per_beat=480)
+            tr = mido.MidiTrack()
+            mid.tracks.append(tr)
+            tr.append(mido.MetaMessage("set_tempo", tempo=500000, time=0))
+            tr.append(mido.Message("control_change", control=64, value=127, time=0))
+            tr.append(mido.Message("note_on", note=60, velocity=80, time=0))
+            tr.append(mido.Message("note_off", note=60, velocity=0, time=480 * 2))
+            tr.append(mido.Message("control_change", control=64, value=0, time=0))
+            mid.save(str(mid_path))
+
+            parsed = mx.extract_midi_notes(mid_path)
+            self.assertEqual(len(parsed["pedals"]), 1)
+            meta = mx.convert_midi_to_musicxml(mid_path, xml_path, title="CC64", mode="piano")
+            self.assertEqual(meta["pedals"], 1)
+            raw = xml_path.read_text(encoding="utf-8")
+            ET.fromstring(raw)
+            self.assertIn('<pedal type="start"', raw)
+            self.assertIn('<pedal type="stop"', raw)
+
 
 if __name__ == "__main__":
     unittest.main()
