@@ -39,7 +39,8 @@ fi
 
 DIST_ROOT="${SMH_REPO_ROOT}/dist/desktop/${OS_NAME}-${ARCH_NAME}"
 OUT_DIR="${SMH_REPO_ROOT}/dist/installer"
-mkdir -p "${OUT_DIR}"
+RELEASE_DIR="${SMH_REPO_ROOT}/releases/v${VERSION}"
+mkdir -p "${OUT_DIR}" "${RELEASE_DIR}"
 
 if [ "${OS_NAME}" = "darwin" ]; then
   APP_STAGE="${OUT_DIR}/ScoreMakerHub.app"
@@ -48,6 +49,7 @@ if [ "${OS_NAME}" = "darwin" ]; then
   cp "${DIST_ROOT}/bin/ScoreMakerHub" "${APP_STAGE}/Contents/MacOS/ScoreMakerHub"
   cp "${DIST_ROOT}/bin/smh-setup" "${APP_STAGE}/Contents/MacOS/smh-setup"
   chmod +x "${APP_STAGE}/Contents/MacOS/ScoreMakerHub" "${APP_STAGE}/Contents/MacOS/smh-setup"
+  chmod +x "${SMH_REPO_ROOT}/installer/macos/scripts/postinstall"
   cp -R "${DIST_ROOT}/runtimes" "${APP_STAGE}/Contents/Resources/runtimes"
   cp "${SMH_REPO_ROOT}/installer/macos/Info.plist" "${APP_STAGE}/Contents/Info.plist"
 
@@ -59,7 +61,8 @@ if [ "${OS_NAME}" = "darwin" ]; then
   productbuild --distribution "${SMH_REPO_ROOT}/installer/macos/distribution.xml" \
     --resources "${SMH_REPO_ROOT}" --package-path "${OUT_DIR}" "${OUT_PKG}"
   rm -f "${COMP_PKG}"
-  echo "macOS 安装包已生成: ${OUT_PKG}"
+  cp -f "${OUT_PKG}" "${RELEASE_DIR}/"
+  echo "macOS 安装包已生成: ${OUT_PKG} (并已同步至 ${RELEASE_DIR}/)"
   exit 0
 fi
 
@@ -71,9 +74,12 @@ if [ "${OS_NAME}" = "linux" ]; then
   export APP_VERSION="${VERSION}"
   export NFPM_ARCH="${ARCH_NAME}"
   export LINUX_DIST_ROOT="${DIST_ROOT}"
-  (cd "${SMH_REPO_ROOT}" && nfpm pkg -f installer/linux/nfpm.yaml -p deb -t "${OUT_DIR}/score-maker-hub_${VERSION}_${ARCH_NAME}.deb")
-  (cd "${SMH_REPO_ROOT}" && nfpm pkg -f installer/linux/nfpm.yaml -p rpm -t "${OUT_DIR}/score-maker-hub-${VERSION}.${ARCH_NAME}.rpm")
-  echo "Linux 安装包已生成: ${OUT_DIR}/score-maker-hub_${VERSION}_${ARCH_NAME}.deb 与 .rpm"
+  DEB_FILE="${OUT_DIR}/score-maker-hub_${VERSION}_${ARCH_NAME}.deb"
+  RPM_FILE="${OUT_DIR}/score-maker-hub-${VERSION}.${ARCH_NAME}.rpm"
+  (cd "${SMH_REPO_ROOT}" && nfpm pkg -f installer/linux/nfpm.yaml -p deb -t "${DEB_FILE}")
+  (cd "${SMH_REPO_ROOT}" && nfpm pkg -f installer/linux/nfpm.yaml -p rpm -t "${RPM_FILE}")
+  cp -f "${DEB_FILE}" "${RPM_FILE}" "${RELEASE_DIR}/"
+  echo "Linux 安装包已生成: ${DEB_FILE} 与 ${RPM_FILE} (并已同步至 ${RELEASE_DIR}/)"
   exit 0
 fi
 

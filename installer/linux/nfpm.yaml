@@ -34,8 +34,9 @@ contents:
     dst: "/opt/score-maker-hub/bin/smh-setup"
     file_info:
       mode: 0755
-  - src: "${LINUX_DIST_ROOT}/runtimes/"
-    dst: "/opt/score-maker-hub/runtimes/"
+  - src: "${LINUX_DIST_ROOT}/runtimes"
+    dst: "/opt/score-maker-hub/runtimes"
+    type: tree
   - src: "installer/linux/launcher.sh"
     dst: "/usr/bin/score-maker-hub"
     file_info:

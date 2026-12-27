@@ -21,6 +21,10 @@ if (-not $SkipFrontendBuild) {
     Write-Host "[1/4] 构建前端静态资源..." -ForegroundColor Cyan
     Push-Location (Join-Path $script:RepoRoot "frontend")
     try {
+        if (-not (Test-Path -LiteralPath "node_modules")) {
+            & $pnpm install --frozen-lockfile --store-dir $env:PNPM_STORE_DIR
+            if ($LASTEXITCODE -ne 0) { throw "前端依赖安装失败" }
+        }
         $env:NODE_OPTIONS = "--max-old-space-size=4096"
         & $pnpm run build
         if ($LASTEXITCODE -ne 0) { throw "前端构建失败" }
