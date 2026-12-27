@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ArchiveOutline,
   ArrowDownOutline,
   ArrowUpOutline,
   LockClosedOutline,
@@ -24,7 +25,7 @@ import {
 } from 'naive-ui'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { Task, TaskTab } from '../api/client'
+import { artifactZipUrl, type Task, type TaskTab } from '../api/client'
 import AppPageHeader, { type HeaderTabItem } from '../components/layout/AppPageHeader.vue'
 import { useTasksStore } from '../stores/tasks'
 
@@ -350,6 +351,18 @@ onBeforeUnmount(() => {
             @click="router.push({ name: 'studio', query: { task: task.id, tab: 'preview' } })"
           >
             去预览
+          </NButton>
+
+          <NButton
+            v-if="task.status === 'completed'"
+            tag="a"
+            :href="artifactZipUrl(task.id)"
+            size="small"
+            type="primary"
+            secondary
+          >
+            <template #icon><NIcon><ArchiveOutline /></NIcon></template>
+            导出 ZIP
           </NButton>
 
           <NButton
