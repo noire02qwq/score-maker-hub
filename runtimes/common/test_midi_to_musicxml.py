@@ -182,8 +182,8 @@ class TestMidiToMusicXml(unittest.TestCase):
             raw = xml_path.read_text(encoding="utf-8")
             ET.fromstring(raw)
             self.assertIn('<pedal type="start" line="yes" sign="yes"/>', raw)
-            self.assertIn('<pedal type="change" line="yes" sign="yes"/>', raw)
-            self.assertIn('<pedal type="stop" line="yes" sign="yes"/>', raw)
+            self.assertIn('<pedal type="change" line="yes" sign="no"/>', raw)
+            self.assertIn('<pedal type="stop" line="yes" sign="no"/>', raw)
             self.assertIn('<sound damper-pedal="yes"/>', raw)
             self.assertIn('<sound damper-pedal="no"/>', raw)
             self.assertIn("<staff>2</staff>", raw)
@@ -242,6 +242,66 @@ class TestMidiToMusicXml(unittest.TestCase):
             ET.fromstring(raw)
             self.assertIn('<pedal type="start"', raw)
             self.assertIn('<pedal type="stop"', raw)
+
+    def test_pedals_inside_long_notes_never_collide_or_trail_start(self) -> None:
+        if not self._has_mido():
+            self.skipTest("mido not installed in host python")
+        import json
+        import mido
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mid_path = Path(tmp) / "transcription.mid"
+            pedals_path = Path(tmp) / "pedals.json"
+            xml_path = Path(tmp) / "score.musicxml"
+
+            mid = mido.MidiFile(ticks_per_beat=480)
+            tr = mido.MidiTrack()
+            mid.tracks.append(tr)
+            tr.append(mido.MetaMessage("set_tempo", tempo=500000, time=0))  # 120 BPM = 0.5s/beat
+            tr.append(mido.MetaMessage("time_signature", numerator=4, denominator=4, time=0))
+            # Bar 1: single whole note on bass (beats 0..4), Bar 2: single whole note (beats 4..8)
+            tr.append(mido.Message("note_on", note=48, velocity=80, time=0))
+            tr.append(mido.Message("note_off", note=48, velocity=0, time=480 * 4))
+            tr.append(mido.Message("note_on", note=50, velocity=80, time=0))
+            tr.append(mido.Message("note_off", note=50, velocity=0, time=480 * 4))
+            mid.save(str(mid_path))
+
+            # Multiple rapid pedal events falling inside bar 1's whole note + late start near barline
+            pedals_path.write_text(
+                json.dumps(
+                    [
+                        {"onset_time": 0.0, "offset_time": 0.6},
+                        {"onset_time": 0.7, "offset_time": 1.2},
+                        {"onset_time": 1.75, "offset_time": 2.9},
+                        {"onset_time": 3.0, "offset_time": 3.95},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            mx.convert_midi_to_musicxml(mid_path, xml_path, title="No Overlap", mode="piano", pedals_path=pedals_path)
+            root = ET.parse(xml_path).getroot()
+            active = False
+            for m in root.findall(".//measure"):
+                chs = list(m)
+                for i, ch in enumerate(chs):
+                    p = ch.find(".//pedal")
+                    if p is None:
+                        continue
+                    ptype = p.attrib["type"]
+                    if i + 1 < len(chs):
+                        self.assertIsNone(chs[i + 1].find(".//pedal"), f"adjacent pedal collision in M{m.attrib['number']}")
+                    if i == len(chs) - 1 or chs[i + 1].tag == "barline":
+                        self.assertEqual(ptype, "stop", f"trailing non-stop pedal {ptype} in M{m.attrib['number']}")
+                    if ptype == "start":
+                        self.assertFalse(active)
+                        active = True
+                    elif ptype == "change":
+                        self.assertTrue(active)
+                    elif ptype == "stop":
+                        self.assertTrue(active)
+                        active = False
+            self.assertFalse(active)
 
 
 if __name__ == "__main__":

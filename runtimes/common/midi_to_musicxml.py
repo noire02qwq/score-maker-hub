@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import defaultdict
 from fractions import Fraction as F
 import json
@@ -523,49 +524,75 @@ def _load_pedal_spans(
     return merged
 
 
-def _build_pedal_directions_by_measure(
+def _align_pedals_to_slots(
     spans: list[tuple[F, F]],
-    beats_per_bar: int,
-    num_measures: int,
+    slots: list[tuple[int, F, F]],
 ) -> dict[int, list[tuple[F, str]]]:
-    """将量化后的踏板区间转换为按小节索引的 (小节内拍位置, start|change|stop) 事件列表。"""
-    if not spans:
+    """将踏板区间对齐到真实音符/休止符游标，保证每个游标最多 1 条踏板指令且绝不在小节末尾悬空 start/change。
+
+    slots 最后一个元素为全曲终止小节线游标，仅允许放置 closing stop。
+    """
+    if not spans or len(slots) < 2:
         return {}
-    events: list[tuple[F, str]] = []
-    for i, (s, e) in enumerate(spans):
-        prev_end = spans[i - 1][1] if i > 0 else None
-        if prev_end is not None and s == prev_end:
-            events.append((s, "change"))
+
+    beats = [s[2] for s in slots]
+    max_start_idx = len(slots) - 2
+    max_end_idx = len(slots) - 1
+
+    def nearest_slot(target: F, hi_idx: int) -> int:
+        pos = bisect_left(beats, target)
+        if pos <= 0:
+            return 0
+        if pos >= hi_idx:
+            return hi_idx
+        prev_diff = target - beats[pos - 1]
+        next_diff = beats[pos] - target
+        return pos - 1 if prev_diff <= next_diff else pos
+
+    snapped: list[tuple[int, int]] = []
+    for s, e in spans:
+        i_s = nearest_slot(s, max_start_idx)
+        i_e = nearest_slot(e, max_end_idx)
+        if i_e > i_s:
+            snapped.append((i_s, i_e))
+
+    if not snapped:
+        return {}
+
+    snapped.sort(key=lambda x: (x[0], x[1]))
+    # 合并重叠区间，保留首尾恰好相接的区间以便输出单条 change
+    merged: list[tuple[int, int]] = [snapped[0]]
+    for i_s, i_e in snapped[1:]:
+        p_s, p_e = merged[-1]
+        if i_s < p_e:
+            merged[-1] = (p_s, max(p_e, i_e))
         else:
-            events.append((s, "start"))
-        next_start = spans[i + 1][0] if i + 1 < len(spans) else None
-        if next_start is None or e != next_start:
-            events.append((e, "stop"))
+            merged.append((i_s, i_e))
 
     by_bar: dict[int, list[tuple[F, str]]] = defaultdict(list)
-    total_beats = F(num_measures * beats_per_bar)
-    for beat, kind in events:
-        if beat < 0:
-            continue
-        if beat >= total_beats:
-            by_bar[num_measures].append((F(beats_per_bar), kind))
-            continue
-        bar_idx = int(beat // beats_per_bar) + 1
-        bar_idx = max(1, min(num_measures, bar_idx))
-        local = beat - F((bar_idx - 1) * beats_per_bar)
-        by_bar[bar_idx].append((local, kind))
+    for i, (i_s, i_e) in enumerate(merged):
+        prev_end = merged[i - 1][1] if i > 0 else None
+        kind_start = "change" if (prev_end is not None and i_s == prev_end) else "start"
+        m_num, local_beat, _ = slots[i_s]
+        by_bar[m_num].append((local_beat, kind_start))
 
-    for bar_idx in by_bar:
-        by_bar[bar_idx].sort(key=lambda x: (x[0], 0 if x[1] == "stop" else 1 if x[1] == "change" else 2))
+        next_start = merged[i + 1][0] if i + 1 < len(merged) else None
+        if next_start is None or i_e != next_start:
+            em_num, elocal_beat, _ = slots[i_e]
+            by_bar[em_num].append((elocal_beat, "stop"))
+
+    for m_num in by_bar:
+        by_bar[m_num].sort(key=lambda x: x[0])
     return by_bar
 
 
 def _render_pedal_direction_xml(kind: str, staff_num: int) -> list[str]:
     sound_val = "no" if kind == "stop" else "yes"
+    sign_val = "yes" if kind == "start" else "no"
     lines = [
         '      <direction placement="below">',
         "        <direction-type>",
-        f'          <pedal type="{kind}" line="yes" sign="yes"/>',
+        f'          <pedal type="{kind}" line="yes" sign="{sign_val}"/>',
         "        </direction-type>",
     ]
     if staff_num > 0:
@@ -818,7 +845,7 @@ def convert_midi_to_musicxml(
         bpm=bpm,
         max_beats=float(num_measures * beats_per_bar),
     )
-    pedal_by_bar = _build_pedal_directions_by_measure(pedal_spans, beats_per_bar, num_measures)
+    rendered_pedal_count = 0
 
     out: list[str] = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -851,13 +878,41 @@ def convert_midi_to_musicxml(
             rh_evs = _quantize_events(rh_raw)
             lh_evs = _quantize_events(lh_raw)
             single_evs = []
+            measure_rh = {
+                m: _layout_measure_pieces(rh_evs, F((m - 1) * beats_per_bar), F(m * beats_per_bar), beats_per_bar)
+                for m in range(1, num_measures + 1)
+            }
+            measure_lh = {
+                m: _layout_measure_pieces(lh_evs, F((m - 1) * beats_per_bar), F(m * beats_per_bar), beats_per_bar)
+                for m in range(1, num_measures + 1)
+            }
+            measure_single = {}
+            pedal_target = measure_lh if pt["id"] == "P1" else None
         else:
             rh_evs, lh_evs = [], []
             single_evs = _quantize_events(pt["notes"])
+            measure_rh = {}
+            measure_lh = {}
+            measure_single = {
+                m: _layout_measure_pieces(single_evs, F((m - 1) * beats_per_bar), F(m * beats_per_bar), beats_per_bar)
+                for m in range(1, num_measures + 1)
+            }
+            pedal_target = measure_single if (not pt["is_drum"] and mode == "piano" and pt["id"] == "P1") else None
+
+        part_pedal_by_bar: dict[int, list[tuple[F, str]]] = {}
+        if pedal_target is not None and pedal_spans:
+            slots: list[tuple[int, F, F]] = []
+            for m in range(1, num_measures + 1):
+                base_beat = F((m - 1) * beats_per_bar)
+                for pc in pedal_target[m]:
+                    slots.append((m, pc["s"], base_beat + pc["s"]))
+            slots.append((num_measures, F(beats_per_bar), F(num_measures * beats_per_bar)))
+            part_pedal_by_bar = _align_pedals_to_slots(pedal_spans, slots)
+            rendered_pedal_count = sum(
+                1 for evs in part_pedal_by_bar.values() for _, k in evs if k in ("start", "change")
+            )
 
         for m in range(1, num_measures + 1):
-            lo = F((m - 1) * beats_per_bar)
-            hi = F(m * beats_per_bar)
             out.append(f'    <measure number="{m}">')
             if m == 1:
                 out.append("      <attributes>")
@@ -891,32 +946,27 @@ def convert_midi_to_musicxml(
                 out.append("      </direction>")
 
             if is_grand:
-                rh_pieces = _layout_measure_pieces(rh_evs, lo, hi, beats_per_bar)
-                lh_pieces = _layout_measure_pieces(lh_evs, lo, hi, beats_per_bar)
-                out.extend(_render_staff_measure_xml(rh_pieces, 1, 1, sp, False))
+                out.extend(_render_staff_measure_xml(measure_rh[m], 1, 1, sp, False))
                 out.append(f"      <backup><duration>{bar_div}</duration></backup>")
                 out.extend(
                     _render_staff_measure_xml(
-                        lh_pieces,
+                        measure_lh[m],
                         2,
                         2,
                         sp,
                         False,
-                        pedal_events=pedal_by_bar.get(m) if pt["id"] == "P1" else None,
+                        pedal_events=part_pedal_by_bar.get(m),
                     )
                 )
             else:
-                pieces = _layout_measure_pieces(single_evs, lo, hi, beats_per_bar)
                 out.extend(
                     _render_staff_measure_xml(
-                        pieces,
+                        measure_single[m],
                         0,
                         1,
                         sp,
                         bool(pt["is_drum"]),
-                        pedal_events=(
-                            pedal_by_bar.get(m) if (not pt["is_drum"] and mode == "piano") else None
-                        ),
+                        pedal_events=part_pedal_by_bar.get(m),
                     )
                 )
 
@@ -935,7 +985,7 @@ def convert_midi_to_musicxml(
         "measures": num_measures,
         "parts": len(parts),
         "notes": len(notes),
-        "pedals": len(pedal_spans),
+        "pedals": rendered_pedal_count,
         "fifths": fifths,
         "bpm": bpm,
         "beats_per_bar": beats_per_bar,
