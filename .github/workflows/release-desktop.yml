@@ -32,6 +32,7 @@ jobs:
           done
       - name: Test backend, bootstrapper, and frontend
         run: |
+          sudo apt-get update && sudo apt-get install -y python3-numpy
           (cd backend && go test ./...)
           (cd installer/bootstrapper && go test ./...)
           (cd frontend && pnpm install --frozen-lockfile && pnpm test && pnpm run build)
