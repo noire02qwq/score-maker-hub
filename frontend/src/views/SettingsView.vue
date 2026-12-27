@@ -20,6 +20,7 @@ import {
   NRadioGroup,
   NSelect,
   NSpace,
+  NSpin,
   NTag,
   useMessage,
   type DataTableColumns,
@@ -304,6 +305,7 @@ onBeforeUnmount(() => {
   <div class="smh-page-shell">
     <AppPageHeader title="系统设置" />
     <div class="smh-settings-scroll">
+      <NSpin :show="settingsStore.loading && !settingsStore.settings">
       <NSpace vertical :size="16">
     <NCard id="theme" title="外观主题">
       <NSpace vertical :size="12">
@@ -680,6 +682,7 @@ onBeforeUnmount(() => {
       </div>
     </NCard>
       </NSpace>
+      </NSpin>
     </div>
   </div>
 </template>

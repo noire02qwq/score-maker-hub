@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { BookOutline, MusicalNotesOutline, SettingsOutline } from '@vicons/ionicons5'
-import { NButton, NCard, NEmpty, NIcon, NProgress, NSpace, NStatistic, NTag } from 'naive-ui'
+import { NButton, NCard, NEmpty, NIcon, NProgress, NSkeleton, NSpace, NStatistic, NTag } from 'naive-ui'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Task } from '../api/client'
@@ -80,76 +80,88 @@ onBeforeUnmount(() => {
 
     <div class="smh-recent-grid">
       <NCard size="small" title="最近配置中" class="smh-recent-card">
-        <NEmpty
-          v-if="!tasksStore.dashboard?.recent.draft.length"
-          description="暂无配置中任务"
-          size="small"
-        />
-        <NSpace v-else vertical :size="8">
-          <div
-            v-for="t in tasksStore.dashboard.recent.draft"
-            :key="t.id"
-            class="smh-recent-item"
-            @click="openTask(t)"
-          >
-            <span class="smh-recent-name">{{ t.name }}</span>
-            <NTag size="tiny" :bordered="false">{{ t.model_id }}</NTag>
-          </div>
-        </NSpace>
+        <Transition name="smh-fade-fast" mode="out-in">
+          <NSkeleton v-if="tasksStore.dashboardLoading && !tasksStore.dashboard" key="sk-draft" text :repeat="3" />
+          <NEmpty
+            v-else-if="!tasksStore.dashboard?.recent.draft.length"
+            key="empty-draft"
+            description="暂无配置中任务"
+            size="small"
+          />
+          <NSpace v-else key="list-draft" vertical :size="8">
+            <div
+              v-for="t in tasksStore.dashboard.recent.draft"
+              :key="t.id"
+              class="smh-recent-item"
+              @click="openTask(t)"
+            >
+              <span class="smh-recent-name">{{ t.name }}</span>
+              <NTag size="tiny" :bordered="false">{{ t.model_id }}</NTag>
+            </div>
+          </NSpace>
+        </Transition>
       </NCard>
 
       <NCard size="small" title="最近排队运行中" class="smh-recent-card">
-        <NEmpty
-          v-if="!tasksStore.dashboard?.recent.queue.length"
-          description="当前队列空闲"
-          size="small"
-        />
-        <NSpace v-else vertical :size="8">
-          <div
-            v-for="t in tasksStore.dashboard.recent.queue"
-            :key="t.id"
-            class="smh-recent-item"
-            @click="openTask(t)"
-          >
-            <div style="flex: 1; min-width: 0">
-              <div style="display: flex; justify-content: space-between; gap: 8px">
-                <span class="smh-recent-name">{{ t.name }}</span>
-                <NTag size="tiny" :type="t.status === 'running' ? 'info' : 'warning'">
-                  {{ t.status === 'running' ? '运行中' : '排队' }}
-                </NTag>
+        <Transition name="smh-fade-fast" mode="out-in">
+          <NSkeleton v-if="tasksStore.dashboardLoading && !tasksStore.dashboard" key="sk-queue" text :repeat="3" />
+          <NEmpty
+            v-else-if="!tasksStore.dashboard?.recent.queue.length"
+            key="empty-queue"
+            description="当前队列空闲"
+            size="small"
+          />
+          <NSpace v-else key="list-queue" vertical :size="8">
+            <div
+              v-for="t in tasksStore.dashboard.recent.queue"
+              :key="t.id"
+              class="smh-recent-item"
+              @click="openTask(t)"
+            >
+              <div style="flex: 1; min-width: 0">
+                <div style="display: flex; justify-content: space-between; gap: 8px">
+                  <span class="smh-recent-name">{{ t.name }}</span>
+                  <NTag size="tiny" :type="t.status === 'running' ? 'info' : 'warning'">
+                    {{ t.status === 'running' ? '运行中' : '排队' }}
+                  </NTag>
+                </div>
+                <NProgress
+                  v-if="t.status === 'running'"
+                  type="line"
+                  :percentage="t.progress"
+                  processing
+                  :height="6"
+                  style="margin-top: 4px"
+                />
               </div>
-              <NProgress
-                v-if="t.status === 'running'"
-                type="line"
-                :percentage="t.progress"
-                processing
-                :height="6"
-                style="margin-top: 4px"
-              />
             </div>
-          </div>
-        </NSpace>
+          </NSpace>
+        </Transition>
       </NCard>
 
       <NCard size="small" title="最近已完成" class="smh-recent-card">
-        <NEmpty
-          v-if="!tasksStore.dashboard?.recent.completed.length"
-          description="暂无已完成任务"
-          size="small"
-        />
-        <NSpace v-else vertical :size="8">
-          <div
-            v-for="t in tasksStore.dashboard.recent.completed"
-            :key="t.id"
-            class="smh-recent-item"
-            @click="openTask(t)"
-          >
-            <span class="smh-recent-name">{{ t.name }}</span>
-            <NTag size="tiny" :type="t.status === 'failed' ? 'error' : 'success'">
-              {{ t.status === 'failed' ? '失败' : '已完成' }}
-            </NTag>
-          </div>
-        </NSpace>
+        <Transition name="smh-fade-fast" mode="out-in">
+          <NSkeleton v-if="tasksStore.dashboardLoading && !tasksStore.dashboard" key="sk-done" text :repeat="3" />
+          <NEmpty
+            v-else-if="!tasksStore.dashboard?.recent.completed.length"
+            key="empty-done"
+            description="暂无已完成任务"
+            size="small"
+          />
+          <NSpace v-else key="list-done" vertical :size="8">
+            <div
+              v-for="t in tasksStore.dashboard.recent.completed"
+              :key="t.id"
+              class="smh-recent-item"
+              @click="openTask(t)"
+            >
+              <span class="smh-recent-name">{{ t.name }}</span>
+              <NTag size="tiny" :type="t.status === 'failed' ? 'error' : 'success'">
+                {{ t.status === 'failed' ? '失败' : '已完成' }}
+              </NTag>
+            </div>
+          </NSpace>
+        </Transition>
       </NCard>
     </div>
 
@@ -222,11 +234,12 @@ onBeforeUnmount(() => {
 .smh-stat-card {
   cursor: pointer;
   border-top: 3px solid var(--smh-border);
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
 .smh-stat-card:hover {
   border-top-color: var(--smh-primary);
+  transform: translateY(-2px);
 }
 
 .smh-recent-grid {
@@ -279,10 +292,12 @@ onBeforeUnmount(() => {
   border-radius: 6px;
   cursor: pointer;
   background: var(--smh-surface-muted);
+  transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
 .smh-recent-item:hover {
   outline: 1px solid var(--smh-primary);
+  transform: translateX(2px);
 }
 
 .smh-recent-name {

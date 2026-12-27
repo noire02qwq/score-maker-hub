@@ -20,6 +20,7 @@ import {
   NRadio,
   NRadioGroup,
   NSpace,
+  NSpin,
   NTag,
   useMessage,
 } from 'naive-ui'
@@ -235,9 +236,10 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="smh-task-scroll">
-        <NEmpty v-if="tasksStore.tasks.length === 0" description="当前分组暂无任务" style="padding: 36px 0" />
+        <NSpin :show="tasksStore.loading && tasksStore.tasks.length === 0" class="smh-manage-spin">
+        <NEmpty v-if="!tasksStore.loading && tasksStore.tasks.length === 0" description="当前分组暂无任务" style="padding: 36px 0" />
 
-        <NSpace v-else vertical :size="10">
+        <TransitionGroup v-else name="smh-list" tag="div" class="smh-task-list">
       <div
         v-for="(task, idx) in tasksStore.tasks"
         :key="task.id"
@@ -377,7 +379,8 @@ onBeforeUnmount(() => {
           </NButton>
         </NSpace>
       </div>
-      </NSpace>
+      </TransitionGroup>
+      </NSpin>
     </div>
 
     <!-- 第一次删除弹窗：选择删除范围 -->
@@ -457,6 +460,16 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
+}
+
+.smh-manage-spin {
+  min-height: 180px;
+}
+
+.smh-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .smh-task-row {

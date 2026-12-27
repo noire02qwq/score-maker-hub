@@ -15,9 +15,10 @@ import {
   NLayout,
   NLayoutSider,
   NMenu,
+  useLoadingBar,
   type MenuOption,
 } from 'naive-ui'
-import { computed, h, onMounted, ref, type Component } from 'vue'
+import { computed, h, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchHealth, type HealthResponse } from '../api/client'
 import { useSettingsStore } from '../stores/settings'
@@ -27,8 +28,25 @@ const COLLAPSE_KEY = 'smh-sider-collapsed'
 
 const route = useRoute()
 const router = useRouter()
+const loadingBar = useLoadingBar()
 const themeStore = useThemeStore()
 const settingsStore = useSettingsStore()
+
+const removeBeforeHook = router.beforeEach(() => {
+  loadingBar.start()
+})
+const removeAfterHook = router.afterEach(() => {
+  loadingBar.finish()
+})
+const removeErrorHook = router.onError(() => {
+  loadingBar.error()
+})
+
+onBeforeUnmount(() => {
+  removeBeforeHook()
+  removeAfterHook()
+  removeErrorHook()
+})
 
 const collapsed = ref(localStorage.getItem(COLLAPSE_KEY) === '1')
 const health = ref<HealthResponse | null>(null)
@@ -188,7 +206,11 @@ onMounted(() => {
 
     <NLayout class="smh-main-layout" content-style="height: 100%; overflow: hidden;">
       <div class="smh-main-viewport">
-        <router-view />
+        <router-view v-slot="{ Component, route: currentRoute }">
+          <Transition name="smh-page-fade" mode="out-in">
+            <component :is="Component" :key="currentRoute.name" />
+          </Transition>
+        </router-view>
       </div>
     </NLayout>
   </NLayout>

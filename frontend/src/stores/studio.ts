@@ -17,6 +17,7 @@ import {
 
 export const useStudioStore = defineStore('studio', () => {
   const currentTask = ref<Task | null>(null)
+  const taskLoading = ref(false)
   const modelId = ref<string>('duet')
   const outputParentDir = ref<string>('')
   const modelConfig = ref<Record<string, unknown>>({})
@@ -29,6 +30,7 @@ export const useStudioStore = defineStore('studio', () => {
   const noteMap = ref<Map<number, TaskLiveNote>>(new Map())
 
   let unsubSSE: (() => void) | null = null
+  let loadSeq = 0
 
   const liveNotes = computed(() => Array.from(noteMap.value.values()))
   const isRunning = computed(() => currentTask.value?.status === 'running')
@@ -135,6 +137,8 @@ export const useStudioStore = defineStore('studio', () => {
   }
 
   async function uploadAndCreateDraft(file: File, nextModelId: string, parentDir: string) {
+    loadSeq += 1
+    taskLoading.value = false
     disconnectSSE()
     const task = await uploadTaskDraft(file, nextModelId, parentDir)
     currentTask.value = task
@@ -146,18 +150,33 @@ export const useStudioStore = defineStore('studio', () => {
   }
 
   async function loadTask(id: string) {
-    const task = await fetchTaskById(id)
-    currentTask.value = task
-    modelId.value = task.model_id
-    outputParentDir.value = task.output_parent_dir || ''
-    modelConfig.value = { ...(task.model_config ?? {}) }
-    clearLive()
-    liveProgress.value = task.progress
-    liveStage.value = task.stage_text
-    if (task.status === 'running' || task.status === 'queued') {
-      connectSSE(task.id)
+    const seq = ++loadSeq
+    taskLoading.value = true
+    disconnectSSE()
+    if (currentTask.value && currentTask.value.id !== id) {
+      currentTask.value = null
+      clearLive()
     }
-    return task
+    try {
+      const task = await fetchTaskById(id)
+      if (seq !== loadSeq) return task
+      currentTask.value = task
+      modelId.value = task.model_id
+      outputParentDir.value = task.output_parent_dir || ''
+      modelConfig.value = { ...(task.model_config ?? {}) }
+      clearLive()
+      liveProgress.value = task.progress
+      liveStage.value = task.stage_text
+      liveError.value = task.status === 'failed' ? task.error_message || '' : ''
+      if (task.status === 'running' || task.status === 'queued') {
+        connectSSE(task.id)
+      }
+      return task
+    } finally {
+      if (seq === loadSeq) {
+        taskLoading.value = false
+      }
+    }
   }
 
   async function saveDraftConfig() {
@@ -194,6 +213,8 @@ export const useStudioStore = defineStore('studio', () => {
   }
 
   function resetDraft(defaultModel = 'duet') {
+    loadSeq += 1
+    taskLoading.value = false
     disconnectSSE()
     currentTask.value = null
     modelId.value = defaultModel
@@ -204,6 +225,7 @@ export const useStudioStore = defineStore('studio', () => {
 
   return {
     currentTask,
+    taskLoading,
     modelId,
     outputParentDir,
     modelConfig,

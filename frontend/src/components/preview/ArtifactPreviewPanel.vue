@@ -130,38 +130,40 @@ onMounted(loadTree)
           />
         </NCard>
         <NCard size="small" title="产物预览" class="smh-preview-pane">
-          <template v-if="selectedNode">
-            <MidiPreview
-              v-if="selectedNode.kind === 'midi'"
-              :url="artifactFileUrl(taskId, selectedNode.path)"
-              :filename="selectedNode.name"
-            />
-            <PdfPreview
-              v-else-if="selectedNode.kind === 'pdf'"
-              :url="artifactFileUrl(taskId, selectedNode.path)"
-              :download-url="artifactFileUrl(taskId, selectedNode.path, true)"
-              :filename="selectedNode.name"
-            />
-            <MusicXmlPreview
-              v-else-if="selectedNode.kind === 'musicxml'"
-              :url="artifactFileUrl(taskId, selectedNode.path)"
-              :filename="selectedNode.name"
-            />
-            <AudioPreview
-              v-else-if="selectedNode.kind === 'audio'"
-              :url="artifactFileUrl(taskId, selectedNode.path)"
-              :download-url="artifactFileUrl(taskId, selectedNode.path, true)"
-              :filename="selectedNode.name"
-            />
-            <DataPreview
-              v-else
-              :url="artifactFileUrl(taskId, selectedNode.path)"
-              :download-url="artifactFileUrl(taskId, selectedNode.path, true)"
-              :filename="selectedNode.name"
-              :kind="selectedNode.kind"
-            />
-          </template>
-          <NEmpty v-else description="请从左侧文件树选择一个产物文件" />
+          <Transition name="smh-fade-fast" mode="out-in">
+            <div v-if="selectedNode" :key="selectedNode.path" class="smh-preview-content-wrap">
+              <MidiPreview
+                v-if="selectedNode.kind === 'midi'"
+                :url="artifactFileUrl(taskId, selectedNode.path)"
+                :filename="selectedNode.name"
+              />
+              <PdfPreview
+                v-else-if="selectedNode.kind === 'pdf'"
+                :url="artifactFileUrl(taskId, selectedNode.path)"
+                :download-url="artifactFileUrl(taskId, selectedNode.path, true)"
+                :filename="selectedNode.name"
+              />
+              <MusicXmlPreview
+                v-else-if="selectedNode.kind === 'musicxml'"
+                :url="artifactFileUrl(taskId, selectedNode.path)"
+                :filename="selectedNode.name"
+              />
+              <AudioPreview
+                v-else-if="selectedNode.kind === 'audio'"
+                :url="artifactFileUrl(taskId, selectedNode.path)"
+                :download-url="artifactFileUrl(taskId, selectedNode.path, true)"
+                :filename="selectedNode.name"
+              />
+              <DataPreview
+                v-else
+                :url="artifactFileUrl(taskId, selectedNode.path)"
+                :download-url="artifactFileUrl(taskId, selectedNode.path, true)"
+                :filename="selectedNode.name"
+                :kind="selectedNode.kind"
+              />
+            </div>
+            <NEmpty v-else key="empty-preview" description="请从左侧文件树选择一个产物文件" />
+          </Transition>
         </NCard>
       </div>
     </NSpin>
@@ -226,6 +228,15 @@ onMounted(loadTree)
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+}
+
+.smh-preview-content-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 @media (max-width: 900px) {

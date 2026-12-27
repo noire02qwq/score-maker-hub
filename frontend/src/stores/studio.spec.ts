@@ -128,4 +128,78 @@ describe('studio store', () => {
     expect(store.liveProgress).toBe(0)
     expect(store.isBusy).toBe(false)
   })
+
+  it('clears stale task immediately on loadTask and resolves race conditions safely', async () => {
+    const resolvers: Record<string, (resp: Response) => void> = {}
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      const id = url.split('/').pop() || ''
+      return new Promise<Response>((resolve) => {
+        resolvers[id] = resolve
+      })
+    })
+
+    const store = useStudioStore()
+    store.currentTask = {
+      id: 't-old',
+      name: 'Old Task',
+      model_id: 'duet',
+      status: 'completed',
+      input_filename: 'old.wav',
+      input_path: '',
+      output_parent_dir: '',
+      output_dir: '',
+      progress: 100,
+      stage_text: '已完成',
+      created_at: '',
+      updated_at: '',
+    }
+
+    const p1 = store.loadTask('t-1')
+    expect(store.taskLoading).toBe(true)
+    expect(store.currentTask).toBeNull()
+
+    const p2 = store.loadTask('t-2')
+    expect(store.taskLoading).toBe(true)
+
+    resolvers['t-2'](
+      jsonResp({
+        id: 't-2',
+        name: 'Task Two',
+        model_id: 'transkun',
+        status: 'running',
+        input_filename: 'two.wav',
+        input_path: '',
+        output_parent_dir: '',
+        output_dir: '',
+        progress: 60,
+        stage_text: '运行中',
+        created_at: '',
+        updated_at: '',
+      }),
+    )
+    await p2
+    expect(store.currentTask?.id).toBe('t-2')
+    expect(store.taskLoading).toBe(false)
+
+    resolvers['t-1'](
+      jsonResp({
+        id: 't-1',
+        name: 'Task One (Stale)',
+        model_id: 'bytedance',
+        status: 'completed',
+        input_filename: 'one.wav',
+        input_path: '',
+        output_parent_dir: '',
+        output_dir: '',
+        progress: 100,
+        stage_text: '已完成',
+        created_at: '',
+        updated_at: '',
+      }),
+    )
+    await p1
+    expect(store.currentTask?.id).toBe('t-2')
+    expect(store.taskLoading).toBe(false)
+  })
 })

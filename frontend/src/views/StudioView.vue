@@ -25,6 +25,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { ModelSpec } from '../api/client'
 import DirectoryPickerInput from '../components/common/DirectoryPickerInput.vue'
+import WorkspaceLoadingOverlay from '../components/common/WorkspaceLoadingOverlay.vue'
 import AppPageHeader, { type HeaderTabItem } from '../components/layout/AppPageHeader.vue'
 import LiveNoteTrack from '../components/live/LiveNoteTrack.vue'
 import AriaForm from '../components/model-forms/AriaForm.vue'
@@ -43,9 +44,26 @@ const settingsStore = useSettingsStore()
 const studioStore = useStudioStore()
 
 const activeTab = ref(String(route.query.tab || 'config'))
+const tabTransitionName = ref('smh-slide-left')
 const selectedFile = ref<File | null>(null)
 const uploading = ref(false)
 const starting = ref(false)
+
+const TAB_ORDER: Record<string, number> = { config: 0, compose: 1, preview: 2 }
+
+function setActiveTab(next: string) {
+  const prevIdx = TAB_ORDER[activeTab.value] ?? 0
+  const nextIdx = TAB_ORDER[next] ?? 0
+  if (next !== activeTab.value) {
+    tabTransitionName.value = nextIdx >= prevIdx ? 'smh-slide-left' : 'smh-slide-right'
+    activeTab.value = next
+  }
+}
+
+const studioOverlayVisible = computed(() => studioStore.taskLoading || uploading.value)
+const studioOverlayText = computed(() =>
+  uploading.value ? '正在创建任务并进入编写...' : '正在加载工作区...',
+)
 
 const studioTabs: HeaderTabItem[] = [
   { key: 'config', label: '配置' },
@@ -116,7 +134,7 @@ async function handleCreateDraftAndNext() {
         studioStore.outputParentDir,
       )
       selectedFile.value = null
-      activeTab.value = 'compose'
+      setActiveTab('compose')
       message.success(`已创建配置任务：${studioStore.currentTask?.name}`)
     } catch (e) {
       message.error(e instanceof Error ? e.message : '创建任务失败')
@@ -125,7 +143,7 @@ async function handleCreateDraftAndNext() {
     }
     return
   }
-  activeTab.value = 'compose'
+  setActiveTab('compose')
 }
 
 async function handleStartRun() {
@@ -152,7 +170,7 @@ async function handleStopRun() {
 function handleNewTask() {
   selectedFile.value = null
   studioStore.resetDraft('duet')
-  activeTab.value = 'config'
+  setActiveTab('config')
   void router.replace({ name: 'studio' })
 }
 
@@ -163,7 +181,7 @@ watch(
       handleNewTask()
       return
     }
-    if (typeof tab === 'string' && tab) activeTab.value = tab
+    if (typeof tab === 'string' && tab) setActiveTab(tab)
     if (typeof taskId === 'string' && taskId && taskId !== studioStore.currentTask?.id) {
       try {
         await studioStore.loadTask(taskId)
@@ -175,19 +193,21 @@ watch(
 )
 
 onMounted(async () => {
-  await Promise.all([settingsStore.loadAll(), studioStore.loadInstruments()])
   if (route.query.new === '1') {
     handleNewTask()
+    await Promise.all([settingsStore.loadAll(), studioStore.loadInstruments()])
     return
   }
   const qTask = route.query.task
+  const jobs: Promise<unknown>[] = [settingsStore.loadAll(), studioStore.loadInstruments()]
   if (typeof qTask === 'string' && qTask) {
-    try {
-      await studioStore.loadTask(qTask)
-    } catch {
-      message.error('未找到指定任务')
-    }
+    jobs.push(
+      studioStore.loadTask(qTask).catch(() => {
+        message.error('未找到指定任务')
+      }),
+    )
   }
+  await Promise.all(jobs)
 })
 
 onBeforeUnmount(() => {
@@ -201,7 +221,7 @@ onBeforeUnmount(() => {
       title="制作工作台"
       :tabs="studioTabs"
       :active-tab="activeTab"
-      @update:active-tab="(k) => (activeTab = k)"
+      @update:active-tab="setActiveTab"
     >
       <template #right>
         <span v-if="studioStore.currentTask" class="smh-hdr-pill">
@@ -219,8 +239,10 @@ onBeforeUnmount(() => {
     </AppPageHeader>
 
     <div class="smh-studio-body">
+      <WorkspaceLoadingOverlay :show="studioOverlayVisible" :text="studioOverlayText" />
+      <Transition :name="tabTransitionName" mode="out-in">
       <!-- Tab 1: 配置 -->
-      <div v-if="activeTab === 'config'" class="smh-studio-pane">
+      <div v-if="activeTab === 'config'" key="config" class="smh-studio-pane">
         <div class="smh-config-grid">
           <div class="smh-studio-scroll">
             <NAlert
@@ -344,12 +366,12 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Tab 2: 编写 -->
-      <div v-else-if="activeTab === 'compose'" class="smh-studio-pane">
+      <div v-else-if="activeTab === 'compose'" key="compose" class="smh-studio-pane">
         <!-- MuScriptor 专属双栏自适应布局：左配置 + 右状态与实时音符块轨 -->
         <div v-if="studioStore.modelId === 'muscriptor'" class="smh-compose-split">
           <NCard size="small" title="模型详细配置：muscriptor" class="smh-pane-card">
             <NAlert
-              v-if="!studioStore.currentTask"
+              v-if="!studioStore.taskLoading && !studioStore.currentTask"
               type="info"
               :bordered="false"
               style="margin-bottom: 10px"
@@ -398,39 +420,45 @@ onBeforeUnmount(() => {
         <!-- 其他 4 个钢琴模型：紧凑单屏自适应布局 -->
         <div v-else class="smh-studio-scroll">
           <NSpace vertical :size="12">
-            <NAlert v-if="!studioStore.currentTask" type="info" :bordered="false">
+            <NAlert v-if="!studioStore.taskLoading && !studioStore.currentTask" type="info" :bordered="false">
               尚未创建任务，请先在「配置」页上传音频并点击下一步。
             </NAlert>
 
             <NCard size="small" :title="`模型详细配置：${studioStore.modelId}`">
-              <DuETForm
-                v-if="studioStore.modelId === 'duet'"
-                :config="studioStore.modelConfig"
-                :cuda-available="settingsStore.cudaAvailable"
-                :disabled="studioStore.isBusy"
-                @update:config="(v) => (studioStore.modelConfig = v)"
-              />
-              <TranskunForm
-                v-else-if="studioStore.modelId === 'transkun'"
-                :config="studioStore.modelConfig"
-                :cuda-available="settingsStore.cudaAvailable"
-                :disabled="studioStore.isBusy"
-                @update:config="(v) => (studioStore.modelConfig = v)"
-              />
-              <ByteDanceForm
-                v-else-if="studioStore.modelId === 'bytedance'"
-                :config="studioStore.modelConfig"
-                :cuda-available="settingsStore.cudaAvailable"
-                :disabled="studioStore.isBusy"
-                @update:config="(v) => (studioStore.modelConfig = v)"
-              />
-              <AriaForm
-                v-else-if="studioStore.modelId === 'aria_amt'"
-                :config="studioStore.modelConfig"
-                :cuda-available="settingsStore.cudaAvailable"
-                :disabled="studioStore.isBusy"
-                @update:config="(v) => (studioStore.modelConfig = v)"
-              />
+              <Transition name="smh-fade-fast" mode="out-in">
+                <DuETForm
+                  v-if="studioStore.modelId === 'duet'"
+                  key="duet"
+                  :config="studioStore.modelConfig"
+                  :cuda-available="settingsStore.cudaAvailable"
+                  :disabled="studioStore.isBusy"
+                  @update:config="(v) => (studioStore.modelConfig = v)"
+                />
+                <TranskunForm
+                  v-else-if="studioStore.modelId === 'transkun'"
+                  key="transkun"
+                  :config="studioStore.modelConfig"
+                  :cuda-available="settingsStore.cudaAvailable"
+                  :disabled="studioStore.isBusy"
+                  @update:config="(v) => (studioStore.modelConfig = v)"
+                />
+                <ByteDanceForm
+                  v-else-if="studioStore.modelId === 'bytedance'"
+                  key="bytedance"
+                  :config="studioStore.modelConfig"
+                  :cuda-available="settingsStore.cudaAvailable"
+                  :disabled="studioStore.isBusy"
+                  @update:config="(v) => (studioStore.modelConfig = v)"
+                />
+                <AriaForm
+                  v-else-if="studioStore.modelId === 'aria_amt'"
+                  key="aria_amt"
+                  :config="studioStore.modelConfig"
+                  :cuda-available="settingsStore.cudaAvailable"
+                  :disabled="studioStore.isBusy"
+                  @update:config="(v) => (studioStore.modelConfig = v)"
+                />
+              </Transition>
             </NCard>
 
             <NCard v-if="studioStore.isBusy || studioStore.liveProgress > 0 || studioStore.liveError" size="small" title="执行状态">
@@ -462,7 +490,7 @@ onBeforeUnmount(() => {
               v-if="studioStore.currentTask?.status === 'completed'"
               type="success"
               secondary
-              @click="activeTab = 'preview'"
+              @click="setActiveTab('preview')"
             >
               前往预览成果
             </NButton>
@@ -491,16 +519,18 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Tab 3: 预览 -->
-      <div v-else class="smh-studio-pane">
-        <NAlert v-if="!studioStore.currentTask" type="info" :bordered="false" style="flex: 0 0 auto">
+      <div v-else key="preview" class="smh-studio-pane">
+        <NAlert v-if="!studioStore.taskLoading && !studioStore.currentTask" type="info" :bordered="false" style="flex: 0 0 auto">
           尚未选择任务，请从主页/管理页打开已完成任务，或在「配置」「编写」中运行任务。
         </NAlert>
         <ArtifactPreviewPanel
-          v-else
+          v-else-if="!studioStore.taskLoading && studioStore.currentTask"
+          :key="studioStore.currentTask.id"
           :task-id="studioStore.currentTask.id"
           :task-name="studioStore.currentTask.name"
         />
       </div>
+      </Transition>
     </div>
   </div>
 </template>
@@ -514,6 +544,7 @@ onBeforeUnmount(() => {
 }
 
 .smh-studio-body {
+  position: relative;
   flex: 1 1 0;
   min-height: 0;
   padding: 12px 16px;
