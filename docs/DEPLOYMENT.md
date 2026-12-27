@@ -1,32 +1,38 @@
 # Docker 多容器部署与运维指南
 
+> 返回总览：[项目总 README](../README.md) · 脚本说明：[scripts/README.md](../scripts/README.md) · 权重指南：[MODELS.md](./MODELS.md)
+
 ## 1. 服务拓扑与端口
 
 本项目使用固定 Compose 项目名 `score-maker-hub`，共包含 5 个容器：
 
-| 容器服务 | 宿主机端口 | 容器端口 | 说明 |
-| --- | --- | --- | --- |
-| `frontend` | **`947`** | `80` | Nginx + Vue 3 / Naive UI 静态资源与 `/api` SSE 反代 |
-| `backend` | `24000` | `8000` | Go Kratos v2 API / 队列调度 / 文件树 / ZIP |
-| `mysql` | `127.0.0.1:24306` | `3306` | MySQL 8.0（仅本地监听） |
-| `runtime-band` | `24201` | `8201` | Python 3.12 + `uv`（MuScriptor + MuseScore 4） |
-| `runtime-piano` | `24202` | `8202` | Python 3.11 + `uv` 多隔离 venv（DuET / Transkun / ByteDance / Aria-AMT） |
+| 容器服务 | 宿主机端口 | 容器端口 | 关键配置 | 说明 |
+| --- | --- | --- | --- | --- |
+| `frontend` | **`947`** | `80` | Nginx 反代 `/api` 与 SSE | Vue 3 / Naive UI 静态资源入口 |
+| `backend` | `24000` | `8000` | 健康检查 `/api/v1/health` | Go Kratos v2 API / 队列调度 / 文件树 / ZIP |
+| `mysql` | `127.0.0.1:24306` | `3306` | 仅本地监听 | MySQL 8.0 |
+| `runtime-band` | `24201` | `8201` | `shm_size: "2gb"`、`expandable_segments:True` | Python 3.12 + `uv`（MuScriptor + 可选 MuseScore 4） |
+| `runtime-piano` | `24202` | `8202` | `shm_size: "2gb"`、`expandable_segments:True` | Python 3.11 + `uv` 多隔离 venv（DuET / Transkun / ByteDance / Aria-AMT） |
 
 > 默认端口已避开本机 Windows 排除端口 `12400–13334`、`muscriptor-gui`（8080 / 18000 / 8222）和 `duet-gui`（14080 / 19000 / 9222）。如需修改，请仅编辑 `.env`。
 
 ## 2. 一键起停命令
 
 ```powershell
-# 初次准备
+# 初次准备（按需填写 HF_TOKEN、自定义输出根等）
 Copy-Item .env.example .env
 
-# 检查本机与 Docker GPU
+# 检查本机 NVIDIA 驱动与 Docker GPU 透传
 powershell -File scripts\services.ps1 cuda
 
-# 构建镜像（默认 CPU；有 GPU 加 -Gpu）
-powershell -File scripts\services.ps1 build -Gpu
+# 构建镜像（省略参数自动探测 GPU/CPU；也可显式指定 -Gpu 或 -CpuOnly）
+powershell -File scripts\services.ps1 build
 
-# 启动全部 5 容器（GPU 模式）
+# 一键启动全部 5 容器（自动探测 GPU/CPU）
+powershell -File scripts\services.ps1 up -Mode docker
+
+# 强制纯 CPU 或 GPU 启动
+powershell -File scripts\services.ps1 up -Mode docker -CpuOnly
 powershell -File scripts\services.ps1 up -Mode docker -Gpu
 
 # 查看状态与健康检查
@@ -41,7 +47,21 @@ powershell -File scripts\services.ps1 down
 
 浏览器打开 **`http://localhost:947`**。
 
-## 3. 自定义输出与模型路径
+## 3. 单服务快速重建（避免重复构建大型运行时镜像）
+
+日常仅修改前端或后端代码时，建议单独构建并使用 `--no-deps` 重启，避免触发 `runtime-band` / `runtime-piano` 重建：
+
+```powershell
+# 仅重建并重启 frontend
+docker compose -p score-maker-hub -f docker-compose.yml -f docker-compose.gpu.yml build frontend
+docker compose -p score-maker-hub -f docker-compose.yml -f docker-compose.gpu.yml up -d --no-deps frontend
+
+# 仅重建并重启 backend
+docker compose -p score-maker-hub -f docker-compose.yml -f docker-compose.gpu.yml build backend
+docker compose -p score-maker-hub -f docker-compose.yml -f docker-compose.gpu.yml up -d --no-deps backend
+```
+
+## 4. 自定义输出与模型路径
 
 在 `.env` 中修改宿主机挂载根目录（支持 `E:\` 或 `D:\` 任意目录）：
 
@@ -52,9 +72,10 @@ HOST_MODELS_ROOT=E:/my-scores/models
 
 修改后执行 `powershell -File scripts\services.ps1 restart -Mode docker` 生效。
 
-## 4. 常见故障排查
+## 5. 常见故障排查
 
-- **Docker 报 GPU 不可用**：确认已安装最新 NVIDIA 驱动、Docker Desktop 启用 WSL2 与 NVIDIA Container Toolkit；运行 `powershell -File scripts\services.ps1 cuda` 可同时验证 `nvidia-smi` 与 `docker run --rm --gpus all`。
-- **Hugging Face 下载慢或超时**：在 `.env` 或设置页将 `HF_ENDPOINT` 设为 `https://hf-mirror.com`，或通过 `scripts\services.ps1 weights all` 预下载到 `data/models/`。
+- **Docker 报 GPU 不可用**：确认已安装最新 NVIDIA 驱动、Docker Desktop 启用 WSL2 与 NVIDIA Container Toolkit；无 GPU 的电脑可直接使用 `-CpuOnly`（或不加参数自动回退 CPU）。
+- **8 GB 显存跑 MuScriptor Large / Aria-AMT**：工作台已默认启用 `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`、`shm_size: "2gb"` 与低峰值 `bfloat16`/`float16` 加载；`muscriptor-large` 实测峰值显存约 **2.55 GB**。同时全局严格串行执行，杜绝多任务并发抢占显存。
+- **MuScriptor 权重下载报 HTTP 403**：`small`、`medium`、`large` 是三个独立的受限仓库，请确认已分别登录 Hugging Face 同意对应许可，且 Token 具备只读权限。
+- **Docker 模式下「打开系统资源管理器」按钮为禁用状态**：容器 Web 环境无法直接唤起宿主机资源管理器，请使用内置安全目录选择器浏览挂载路径；下期 Wails 桌面版将直接开启原生选择器。
 - **端口 `947` 被占用**：修改 `.env` 中的 `FRONTEND_PORT` 后重新 `up`。
-- **8 GB 显存防 OOM**：工作台全局严格串行执行，每次任务结束或停止都会回收推理子进程显存。
