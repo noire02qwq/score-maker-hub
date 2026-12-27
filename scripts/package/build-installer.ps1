@@ -32,4 +32,7 @@ Write-Host "打包 Windows NSIS 安装器: $outFile" -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) {
     throw "NSIS 打包失败 (exit $LASTEXITCODE)"
 }
-Write-Host "Windows 安装包已生成: $outFile" -ForegroundColor Green
+$releaseDir = Join-Path $script:RepoRoot "releases\v$Version"
+New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+Copy-Item -LiteralPath $outFile -Destination $releaseDir -Force
+Write-Host "Windows 安装包已生成: $outFile (并已同步至 $releaseDir)" -ForegroundColor Green

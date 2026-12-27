@@ -44,6 +44,9 @@ mkdir -p "${BIN_DIR}"
 if [ "${SKIP_FRONTEND}" -eq 0 ]; then
   PNPM_CMD="$(ensure_pnpm)"
   echo "[1/4] 构建前端静态资源..."
+  if [ ! -d "${SMH_REPO_ROOT}/frontend/node_modules" ]; then
+    (cd "${SMH_REPO_ROOT}/frontend" && "${PNPM_CMD}" install --frozen-lockfile --store-dir "${PNPM_STORE_DIR}")
+  fi
   (cd "${SMH_REPO_ROOT}/frontend" && NODE_OPTIONS="--max-old-space-size=4096" "${PNPM_CMD}" run build)
 fi
 
@@ -53,7 +56,11 @@ rm -rf "${EMBED_DIR}"
 cp -R "${SMH_REPO_ROOT}/frontend/dist" "${EMBED_DIR}"
 
 echo "[3/4] 构建 Wails 桌面主程序..."
-(cd "${SMH_REPO_ROOT}/desktop" && "${GO_EXE}" build -tags "desktop,production" -ldflags "-s -w" -o "${BIN_DIR}/ScoreMakerHub" .)
+BUILD_TAGS="desktop,production"
+if [ "${OS_NAME}" = "linux" ] && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists webkit2gtk-4.1; then
+  BUILD_TAGS="desktop,production,webkit2_41"
+fi
+(cd "${SMH_REPO_ROOT}/desktop" && "${GO_EXE}" build -tags "${BUILD_TAGS}" -ldflags "-s -w" -o "${BIN_DIR}/ScoreMakerHub" .)
 
 echo "[4/4] 构建共享引导器 smh-setup 并拷贝 runtimes/..."
 (cd "${SMH_REPO_ROOT}/installer/bootstrapper" && "${GO_EXE}" build -ldflags "-s -w" -o "${BIN_DIR}/smh-setup" .)

@@ -66,6 +66,8 @@ dist/
 # 后端与桌面构建产物
 backend/bin/
 desktop/build/bin/
+# Release 安装包目录（仅本地暂存用于上传 GitHub Release）
+releases/
 *.exe
 *.dll
 *.so
