@@ -55,15 +55,9 @@ const emit = defineEmits<{
   flex: 0 0 auto;
   padding: 0 18px;
   gap: 12px;
-  background: linear-gradient(90deg, #b5122b 0%, #c8102e 55%, #d41936 100%);
-  color: #ffffff;
-  border-bottom: 1px solid #8b0c20;
-}
-
-:global(html[data-theme='yamaha-montage']) .smh-page-header {
-  background: #131720;
-  color: #f4f7fb;
-  border-bottom: 1px solid #263042;
+  background: var(--smh-header-bg);
+  color: var(--smh-header-text);
+  border-bottom: 1px solid var(--smh-header-border);
 }
 
 .smh-hdr-left {
@@ -98,12 +92,7 @@ const emit = defineEmits<{
   gap: 4px;
   padding: 3px;
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.16);
-}
-
-:global(html[data-theme='yamaha-montage']) .smh-hdr-tabs {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid #263042;
+  background: var(--smh-header-tab-bg);
 }
 
 .smh-hdr-tab {
@@ -129,15 +118,9 @@ const emit = defineEmits<{
 }
 
 .smh-hdr-tab.is-active {
-  background: #ffffff;
-  color: #b5122b;
+  background: var(--smh-header-tab-active-bg);
+  color: var(--smh-header-tab-active-text);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
-}
-
-:global(html[data-theme='yamaha-montage']) .smh-hdr-tab.is-active {
-  background: rgba(41, 152, 255, 0.2);
-  color: #4daeff;
-  box-shadow: inset 0 0 0 1px rgba(41, 152, 255, 0.45);
 }
 
 .smh-hdr-badge {
@@ -150,36 +133,20 @@ const emit = defineEmits<{
 }
 
 .smh-hdr-tab.is-active .smh-hdr-badge {
-  background: rgba(181, 18, 43, 0.14);
-  color: #b5122b;
-}
-
-:global(html[data-theme='yamaha-montage']) .smh-hdr-tab.is-active .smh-hdr-badge {
-  background: rgba(41, 152, 255, 0.24);
-  color: #7cc4ff;
+  background: var(--smh-header-tab-active-badge-bg);
+  color: var(--smh-header-tab-active-text);
 }
 
 .smh-hdr-right :deep(.smh-hdr-btn) {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: var(--smh-header-btn-bg);
+  color: var(--smh-header-text);
+  border: 1px solid var(--smh-header-btn-border);
 }
 
 .smh-hdr-right :deep(.smh-hdr-btn:hover) {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--smh-header-btn-hover-bg);
   color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.55);
-}
-
-:global(html[data-theme='yamaha-montage']) .smh-hdr-right :deep(.smh-hdr-btn) {
-  background: rgba(255, 255, 255, 0.06);
-  color: #f4f7fb;
-  border: 1px solid #2d3a50;
-}
-
-:global(html[data-theme='yamaha-montage']) .smh-hdr-right :deep(.smh-hdr-btn:hover) {
-  background: rgba(41, 152, 255, 0.18);
-  border-color: #2998ff;
+  border-color: var(--smh-header-btn-hover-border);
 }
 
 .smh-hdr-right :deep(.smh-hdr-pill) {
@@ -188,8 +155,8 @@ const emit = defineEmits<{
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 12px;
-  background: rgba(0, 0, 0, 0.18);
-  color: #ffffff;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--smh-header-text);
   white-space: nowrap;
 }
 </style>

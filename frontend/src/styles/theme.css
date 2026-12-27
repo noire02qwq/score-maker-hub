@@ -16,9 +16,18 @@ html[data-theme='nord-stage'] {
   --smh-sider-text: #fafbfd;
   --smh-sider-mark: #fcd34d;
   --smh-sider-border: rgba(255, 255, 255, 0.2);
-  --smh-header-bg: linear-gradient(90deg, #9e0e24 0%, #b8122c 55%, #c8102e 100%);
-  --smh-header-text: #fafbfd;
+  --smh-header-bg: linear-gradient(90deg, #b5122b 0%, #c8102e 55%, #d41936 100%);
+  --smh-header-text: #ffffff;
+  --smh-header-border: #8b0c20;
   --smh-header-accent: #8b0c20;
+  --smh-header-tab-bg: rgba(0, 0, 0, 0.16);
+  --smh-header-tab-active-bg: #ffffff;
+  --smh-header-tab-active-text: #b5122b;
+  --smh-header-tab-active-badge-bg: rgba(181, 18, 43, 0.14);
+  --smh-header-btn-bg: rgba(255, 255, 255, 0.16);
+  --smh-header-btn-border: rgba(255, 255, 255, 0.35);
+  --smh-header-btn-hover-bg: rgba(255, 255, 255, 0.28);
+  --smh-header-btn-hover-border: rgba(255, 255, 255, 0.55);
   --smh-hero-bg: linear-gradient(135deg, #eceef3 0%, #eedce1 55%, #e5c6cf 100%);
   --smh-font-sans: 'LXGW WenKai', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --smh-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
@@ -39,9 +48,18 @@ html[data-theme='yamaha-montage'] {
   --smh-sider-text: #2998ff;
   --smh-sider-mark: #38bdf8;
   --smh-sider-border: #263042;
-  --smh-header-bg: #131720;
+  --smh-header-bg: linear-gradient(90deg, #0b3b75 0%, #145ea8 55%, #1d75cc 100%);
   --smh-header-text: #f4f7fb;
+  --smh-header-border: #1e60a8;
   --smh-header-accent: #2998ff;
+  --smh-header-tab-bg: rgba(7, 16, 30, 0.32);
+  --smh-header-tab-active-bg: #f4f7fb;
+  --smh-header-tab-active-text: #0f4c8a;
+  --smh-header-tab-active-badge-bg: rgba(20, 94, 168, 0.16);
+  --smh-header-btn-bg: rgba(255, 255, 255, 0.14);
+  --smh-header-btn-border: rgba(125, 196, 255, 0.42);
+  --smh-header-btn-hover-bg: rgba(41, 152, 255, 0.32);
+  --smh-header-btn-hover-border: rgba(125, 196, 255, 0.72);
   --smh-hero-bg: #131720;
 }
 
