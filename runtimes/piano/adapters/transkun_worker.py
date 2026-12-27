@@ -146,9 +146,14 @@ def main() -> int:
                 continue
             raise
 
-    emit({"type": "progress", "progress": 90, "stage": "写入 MIDI 与报告"})
+    emit({"type": "progress", "progress": 90, "stage": "写入 MIDI、JSON 与 MusicXML 产物"})
     out = writeMidi(notes)
     out.write(str(out_midi))
+    from midi_to_musicxml import convert_midi_to_musicxml, extract_midi_notes
+
+    parsed_notes = extract_midi_notes(out_midi)["notes"]
+    (output_dir / "notes.json").write_text(json.dumps(parsed_notes, ensure_ascii=False, indent=2), encoding="utf-8")
+    xml_meta = convert_midi_to_musicxml(out_midi, output_dir / "score.musicxml", title=input_path.stem, mode="piano")
     (output_dir / "report.json").write_text(
         json.dumps(
             {
@@ -158,6 +163,9 @@ def main() -> int:
                 "segment_size": seg_size,
                 "segment_hop_size": seg_hop,
                 "note_count": len(notes),
+                "musicxml_file": "score.musicxml",
+                "musicxml_source": "grafted_duet_engraver",
+                "musicxml_measures": xml_meta["measures"],
             },
             ensure_ascii=False,
             indent=2,

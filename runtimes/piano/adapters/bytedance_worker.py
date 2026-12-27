@@ -128,7 +128,13 @@ def main() -> int:
             raise
 
     notes = result.get("est_note_events", []) if isinstance(result, dict) else []
+    pedals = result.get("est_pedal_events", []) if isinstance(result, dict) else []
     (output_dir / "notes.json").write_text(json.dumps(notes, ensure_ascii=False, default=float, indent=2), encoding="utf-8")
+    (output_dir / "pedals.json").write_text(json.dumps(pedals, ensure_ascii=False, default=float, indent=2), encoding="utf-8")
+    emit({"type": "progress", "progress": 92, "stage": "生成 MusicXML 乐谱产物"})
+    from midi_to_musicxml import convert_midi_to_musicxml
+
+    xml_meta = convert_midi_to_musicxml(out_midi, output_dir / "score.musicxml", title=input_path.stem, mode="piano")
     (output_dir / "report.json").write_text(
         json.dumps(
             {
@@ -136,6 +142,10 @@ def main() -> int:
                 "device": device,
                 "segment_seconds": int(round(seg_seconds)),
                 "note_count": len(notes),
+                "pedal_count": len(pedals),
+                "musicxml_file": "score.musicxml",
+                "musicxml_source": "grafted_duet_engraver",
+                "musicxml_measures": xml_meta["measures"],
             },
             ensure_ascii=False,
             indent=2,

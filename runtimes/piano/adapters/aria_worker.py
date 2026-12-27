@@ -155,6 +155,13 @@ def main() -> int:
     if not canonical.is_file() and midis:
         shutil.copy2(midis[0], canonical)
 
+    emit({"type": "progress", "progress": 92, "stage": "生成 JSON 与 MusicXML 乐谱产物"})
+    from midi_to_musicxml import convert_midi_to_musicxml, extract_midi_notes
+
+    parsed_notes = extract_midi_notes(canonical)["notes"]
+    (output_dir / "notes.json").write_text(json.dumps(parsed_notes, ensure_ascii=False, indent=2), encoding="utf-8")
+    xml_meta = convert_midi_to_musicxml(canonical, output_dir / "score.musicxml", title=input_path.stem, mode="piano")
+
     (output_dir / "report.json").write_text(
         json.dumps(
             {
@@ -162,7 +169,11 @@ def main() -> int:
                 "variant": variant,
                 "batch_size": bs,
                 "q8": q8_flag,
+                "note_count": len(parsed_notes),
                 "midi_files": [p.name for p in midis],
+                "musicxml_file": "score.musicxml",
+                "musicxml_source": "grafted_duet_engraver",
+                "musicxml_measures": xml_meta["measures"],
             },
             ensure_ascii=False,
             indent=2,

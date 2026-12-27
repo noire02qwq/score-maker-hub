@@ -1,4 +1,4 @@
-"""DuET 子进程适配器：优先加载本地 /data/models/duet 权重，内置显存 OOM 自动回退 CPU。"""
+"""DuET 子进程适配器：优先加载本地 /data/models/duet 权重，透传完整制谱配置并内置显存 OOM 回退 CPU。"""
 
 from __future__ import annotations
 
@@ -16,6 +16,22 @@ from gpu_memory import configure_cuda_allocator, is_cuda_oom, release_cuda_memor
 
 def emit(event: dict) -> None:
     print(json.dumps(event, ensure_ascii=False), flush=True)
+
+
+def build_engraving_config(cfg: dict) -> dict:
+    """将工作台参数映射为 DuET Config 支持的合法字段。"""
+    out: dict = {}
+    for key in ("auto_keys", "auto_spelling", "auto_runs", "auto_gliss"):
+        if key in cfg and cfg[key] is not None:
+            out[key] = bool(cfg[key])
+    if cfg.get("key_switch") is not None:
+        try:
+            ks = float(cfg["key_switch"])
+            if ks >= 0:
+                out["key_switch"] = ks
+        except (TypeError, ValueError):
+            pass
+    return out
 
 
 def main() -> int:
@@ -41,6 +57,8 @@ def main() -> int:
     else:
         device = requested_device
 
+    engraving_cfg = build_engraving_config(cfg)
+
     emit({"type": "progress", "progress": 10, "stage": "加载 DuET 模型"})
     from torch_compat import ensure_torch_jit_script
 
@@ -62,9 +80,20 @@ def main() -> int:
             model = DuET.from_pretrained(model_id, device=device)
             emit({"type": "progress", "progress": 20, "stage": f"执行 DuET 演奏转乐谱 ({device or 'auto'})"})
             if is_midi:
-                model.transcribe(str(input_path), str(output_dir), progress=on_progress)
+                model.transcribe(
+                    str(input_path),
+                    str(output_dir),
+                    progress=on_progress,
+                    title=input_path.stem,
+                    engraving_config=engraving_cfg or None,
+                )
             else:
-                model.transcribe_audio(str(input_path), str(output_dir), progress=on_progress)
+                model.transcribe_audio(
+                    str(input_path),
+                    str(output_dir),
+                    progress=on_progress,
+                    engraving_config=engraving_cfg or None,
+                )
             break
         except Exception as exc:  # noqa: BLE001
             if not is_cuda_oom(exc) or device == "cpu":

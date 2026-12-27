@@ -129,7 +129,8 @@ def _run_once(
     output_dir: Path,
     instruments: list[str],
     detect_tempo_raw: str,
-) -> tuple[str, str, int]:
+    cfg: dict,
+) -> tuple[str, str, int, str, list[str]]:
     import torch
 
     model, actual_device, actual_dtype = load_muscriptor_adaptive(
@@ -201,10 +202,69 @@ def _run_once(
             emit({"type": "note_end", "start_event_index": idx, "end_time": float(ev.end_time)})
 
     emit({"type": "progress", "progress": 94, "stage": "写入 MIDI 与 JSON 产物"})
-    midi_bytes = model.events_to_midi_bytes(iter(raw_events), beat_grid=beat_grid)
-    (output_dir / "transcription.mid").write_bytes(midi_bytes)
+    from muscriptor.utils.midi import ExportOptions
+
+    onsets = [float(n["start"]) for n in notes]
+    if beat_grid is not None and hasattr(beat_grid, "with_onset_delay"):
+        try:
+            beat_grid = beat_grid.with_onset_delay(onsets)
+        except Exception:  # noqa: BLE001
+            pass
+
+    listen_midi = model.events_to_midi_bytes(
+        iter(raw_events),
+        beat_grid=beat_grid,
+        export=ExportOptions(quantize=False),
+    )
+    (output_dir / "transcription.mid").write_bytes(listen_midi)
+
+    quantized_midi = model.events_to_midi_bytes(
+        iter(raw_events),
+        beat_grid=beat_grid,
+        export=ExportOptions(quantize=True),
+    )
+    (output_dir / "score.mid").write_bytes(quantized_midi)
     (output_dir / "notes.json").write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding="utf-8")
-    return actual_device, actual_dtype, len(notes)
+
+    # 乐谱生成：优先调用官方 muscriptor --format sheets（MuseScore 4 CLI），不可用时平滑回退至嫁接的 DuET 非推理制谱器。
+    emit({"type": "progress", "progress": 96, "stage": "生成 MusicXML 与乐谱产物"})
+    musicxml_source = ""
+    pdf_files: list[str] = []
+    grid_meta = None
+    if beat_grid is not None:
+        grid_meta = {
+            "bpm": float(getattr(beat_grid, "bpm", 0) or 0),
+            "beats_per_bar": int(getattr(beat_grid, "beats_per_bar", 4) or 4),
+        }
+
+    if bool(cfg.get("render_pdf", True)):
+        try:
+            from muscriptor.utils.sheets import sheets_are_available, write_sheets
+
+            if sheets_are_available():
+                quantized_flag = bool(
+                    beat_grid is not None and getattr(beat_grid, "beat_subdivision", None) is not None
+                )
+                written = write_sheets(quantized_midi, output_dir, quantized=quantized_flag)
+                pdf_files = [p.name for p in written if p.suffix.lower() == ".pdf"]
+                if (output_dir / "score.musicxml").is_file():
+                    musicxml_source = "muscriptor_sheets_musescore"
+        except Exception as exc:  # noqa: BLE001
+            emit({"type": "progress", "progress": 97, "stage": f"MuseScore 渲染不可用，改用内置 MusicXML 制谱 ({exc})"})
+
+    if not (output_dir / "score.musicxml").is_file():
+        from midi_to_musicxml import convert_midi_to_musicxml
+
+        convert_midi_to_musicxml(
+            output_dir / "score.mid",
+            output_dir / "score.musicxml",
+            title=input_path.stem,
+            mode="band",
+            beat_grid=grid_meta,
+        )
+        musicxml_source = "grafted_duet_engraver"
+
+    return actual_device, actual_dtype, len(notes), musicxml_source, pdf_files
 
 
 def main() -> int:
@@ -240,7 +300,7 @@ def main() -> int:
     force_dtype: str | None = None
     while True:
         try:
-            actual_device, actual_dtype, note_count = _run_once(
+            actual_device, actual_dtype, note_count, musicxml_source, pdf_files = _run_once(
                 weights=weights,
                 size=size,
                 requested_device=attempt_device,
@@ -249,6 +309,7 @@ def main() -> int:
                 output_dir=output_dir,
                 instruments=instruments,
                 detect_tempo_raw=detect_tempo_raw,
+                cfg=cfg,
             )
             break
         except Exception as exc:  # noqa: BLE001
@@ -292,12 +353,16 @@ def main() -> int:
                 "device": actual_device,
                 "dtype": actual_dtype,
                 "note_count": note_count,
+                "musicxml_file": "score.musicxml",
+                "musicxml_source": musicxml_source,
+                "pdf_files": pdf_files,
             },
             ensure_ascii=False,
             indent=2,
         ),
         encoding="utf-8",
     )
+    emit({"type": "progress", "progress": 100, "stage": "MuScriptor 转写完成"})
     emit({"type": "complete"})
     return 0
 
