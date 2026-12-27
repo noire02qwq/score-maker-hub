@@ -35,17 +35,17 @@ def main() -> int:
         "transcribe",
         variant,
         str(ckpt),
-        "--load_path",
+        "-load_path",
         str(input_path),
-        "--save_dir",
+        "-save_dir",
         str(output_dir),
-        "--bs",
+        "-bs",
         bs,
     ]
     if cfg.get("compile"):
-        cmd.append("--compile")
+        cmd.append("-compile")
     if cfg.get("q8"):
-        cmd.append("--q8")
+        cmd.append("-q8")
 
     emit({"type": "progress", "progress": 20, "stage": f"启动 Aria-AMT ({variant})"})
     res = subprocess.run(cmd, capture_output=True, text=True, check=False)

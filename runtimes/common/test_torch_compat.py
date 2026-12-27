@@ -38,6 +38,23 @@ class TestTorchCompat(unittest.TestCase):
         self.assertFalse(patched)
         self.assertIs(fake_jit.script, sentinel)
 
+    def test_torch_load_compat_defaults_weights_only_false(self) -> None:
+        calls: list[dict] = []
+
+        def fake_load(path: str, **kwargs):
+            calls.append({"path": path, **kwargs})
+            return "ok"
+
+        fake_torch = types.SimpleNamespace(load=fake_load)
+        self.assertTrue(torch_compat.ensure_torch_load_compat(fake_torch))
+        # Second call is idempotent
+        self.assertFalse(torch_compat.ensure_torch_load_compat(fake_torch))
+
+        fake_torch.load("a.pth", map_location="cpu")
+        fake_torch.load("b.pth", weights_only=True)
+        self.assertEqual(calls[0]["weights_only"], False)
+        self.assertEqual(calls[1]["weights_only"], True)
+
 
 if __name__ == "__main__":
     unittest.main()

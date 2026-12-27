@@ -36,6 +36,7 @@ def main() -> int:
     if device == "gpu":
         device = "cuda"
     instruments = list(cfg.get("instruments") or [])
+    detect_tempo_raw = str(cfg.get("detect_tempo") or "best-effort").lower()
     models_dir = Path(os.environ.get("MODELS_DIR", "/data/models"))
     weights = resolve_weights(size, models_dir)
 
@@ -43,11 +44,35 @@ def main() -> int:
     from muscriptor.transcription_model import TranscriptionModel
 
     model = TranscriptionModel.load_model(weights_path=weights, device=None if device == "auto" else device)
+
+    beat_grid = None
+    if detect_tempo_raw != "false":
+        emit({"type": "progress", "progress": 18, "stage": "检测节拍与速度网格"})
+        mode = True if detect_tempo_raw == "true" else "best-effort"
+        try:
+            beat_grid = model.detect_beat_grid_for(str(input_path), mode=mode)
+        except Exception:  # noqa: BLE001
+            if mode is True:
+                raise
+            beat_grid = None
+        if beat_grid is not None:
+            grid_payload = {
+                "bpm": float(getattr(beat_grid, "bpm", 0) or 0),
+                "beats_per_bar": int(getattr(beat_grid, "beats_per_bar", 4) or 4),
+            }
+            (output_dir / "beat_grid.json").write_text(
+                json.dumps(grid_payload, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            emit({"type": "beat_grid", "bpm": grid_payload["bpm"], "beats_per_bar": grid_payload["beats_per_bar"]})
+
     emit({"type": "progress", "progress": 25, "stage": "开始多乐器实时扒谱"})
 
+    raw_events: list = []
     notes: list[dict] = []
     live_map: dict[int, dict] = {}
     for ev in model.transcribe(str(input_path), instruments=instruments or None):
+        raw_events.append(ev)
         kind = ev.__class__.__name__
         if kind == "ProgressEvent":
             total = max(1, int(getattr(ev, "total", 1)))
@@ -79,7 +104,7 @@ def main() -> int:
             emit({"type": "note_end", "start_event_index": idx, "end_time": float(ev.end_time)})
 
     emit({"type": "progress", "progress": 94, "stage": "写入 MIDI 与 JSON 产物"})
-    midi_bytes = model.transcribe_to_midi(str(input_path), instruments=instruments or None)
+    midi_bytes = model.events_to_midi_bytes(iter(raw_events), beat_grid=beat_grid)
     (output_dir / "transcription.mid").write_bytes(midi_bytes)
     (output_dir / "notes.json").write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding="utf-8")
     (output_dir / "report.json").write_text(

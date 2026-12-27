@@ -4,12 +4,45 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
 
 def emit(event: dict) -> None:
     print(json.dumps(event, ensure_ascii=False), flush=True)
+
+
+def load_mono_audio(path: Path, sr: int):
+    """加载单声道 float32 音频；规避 piano_transcription_inference 对旧 librosa.core.audio 的依赖。"""
+    import numpy as np
+
+    try:
+        import librosa
+
+        audio, _ = librosa.load(str(path), sr=sr, mono=True)
+        return np.asarray(audio, dtype=np.float32)
+    except Exception:  # noqa: BLE001
+        cmd = [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(path),
+            "-f",
+            "f32le",
+            "-acodec",
+            "pcm_f32le",
+            "-ac",
+            "1",
+            "-ar",
+            str(sr),
+            "-",
+        ]
+        res = subprocess.run(cmd, capture_output=True, check=False)
+        if res.returncode != 0:
+            raise RuntimeError(f"ffmpeg 解码音频失败: {res.stderr.decode(errors='replace')[-300:]}")
+        return np.frombuffer(res.stdout, dtype=np.float32).copy()
 
 
 def main() -> int:
@@ -24,6 +57,14 @@ def main() -> int:
     local_ckpt = models_dir / "bytedance-piano" / "note_F1=0.9677_pedal_F1=0.9186.pth"
     ckpt = str(local_ckpt) if local_ckpt.is_file() else None
 
+    common_dir = str(Path(__file__).resolve().parents[2] / "common")
+    if common_dir not in sys.path:
+        sys.path.insert(0, common_dir)
+    from torch_compat import ensure_torch_jit_script, ensure_torch_load_compat
+
+    ensure_torch_jit_script()
+    ensure_torch_load_compat()
+
     device = str(cfg.get("device") or "auto").lower()
     if device == "gpu":
         device = "cuda"
@@ -33,9 +74,9 @@ def main() -> int:
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
     emit({"type": "progress", "progress": 15, "stage": "加载音频并重采样至 16kHz"})
-    from piano_transcription_inference import PianoTranscription, load_audio, sample_rate
+    from piano_transcription_inference import PianoTranscription, sample_rate
 
-    audio, _ = load_audio(str(input_path), sr=sample_rate, mono=True)
+    audio = load_mono_audio(input_path, sr=sample_rate)
     seg_samples = int(cfg.get("segment_seconds") or 10) * sample_rate
 
     emit({"type": "progress", "progress": 35, "stage": f"初始化 ByteDance 模型 ({device})"})
