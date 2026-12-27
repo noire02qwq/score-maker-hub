@@ -1,4 +1,26 @@
-# Score Maker Hub · 聚合扒谱工作台
+<p align="center">
+  <img src="./frontend/public/favicon.svg" alt="Score Maker Hub" width="76" height="76" />
+</p>
+
+<h1 align="center">Score Maker Hub · 聚合扒谱工作台</h1>
+
+<p align="center">
+  <a href="https://vuejs.org/"><img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white" alt="Vue 3.5" /></a>
+  <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-6.2-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 6.2" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.7" /></a>
+  <a href="https://www.naiveui.com/"><img src="https://img.shields.io/badge/Naive%20UI-2.41-18A058?style=flat-square" alt="Naive UI 2.41" /></a>
+  <a href="https://pinia.vuejs.org/"><img src="https://img.shields.io/badge/Pinia-3.0-FFD859?style=flat-square&logo=pinia&logoColor=black" alt="Pinia 3.0" /></a>
+  <a href="https://pnpm.io/"><img src="https://img.shields.io/badge/pnpm-10.34-F69220?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm 10.34" /></a>
+  <br />
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.25-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.25" /></a>
+  <a href="https://go-kratos.dev/"><img src="https://img.shields.io/badge/Kratos-v2.9.2-2B579A?style=flat-square" alt="Kratos v2.9.2" /></a>
+  <a href="https://www.mysql.com/"><img src="https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql&logoColor=white" alt="MySQL 8.0" /></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11 | 3.12" /></a>
+  <a href="https://docs.astral.sh/uv/"><img src="https://img.shields.io/badge/uv-managed-DE5FE9?style=flat-square" alt="uv" /></a>
+  <a href="https://pytorch.org/"><img src="https://img.shields.io/badge/PyTorch-CUDA%20%7C%20CPU-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch CUDA | CPU" /></a>
+  <a href="https://docs.docker.com/compose/"><img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-C8102E?style=flat-square" alt="Apache-2.0 License" /></a>
+</p>
 
 聚合 **DuET**、**MuScriptor**、**Transkun**、**ByteDance Piano Transcription**、**Aria-AMT** 五大开源钢琴谱与乐队多乐器谱模型的桌面级 Web 工作台。
 
