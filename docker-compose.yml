@@ -98,6 +98,7 @@ services:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
         TORCH_INDEX: ${TORCH_INDEX:-}
     image: score-maker-hub-runtime-band
+    shm_size: "2gb"
     ports:
       - "${RUNTIME_BAND_PORT:-24201}:8201"
     environment:
@@ -125,6 +126,7 @@ services:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
         TORCH_INDEX: ${TORCH_INDEX:-}
     image: score-maker-hub-runtime-piano
+    shm_size: "2gb"
     ports:
       - "${RUNTIME_PIANO_PORT:-24202}:8202"
     environment:
