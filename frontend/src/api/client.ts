@@ -20,6 +20,46 @@ export function apiUrl(path: string): string {
   return `${resolveApiBase()}${path}`
 }
 
+export async function selectNativeDirectory(defaultPath?: string): Promise<string | null> {
+  const w = window as unknown as {
+    go?: { main?: { App?: { SelectDirectory?: (dir?: string) => Promise<string> } } }
+  }
+  const fn = w.go?.main?.App?.SelectDirectory
+  if (typeof fn !== 'function') return null
+  try {
+    const picked = await fn(defaultPath)
+    return typeof picked === 'string' && picked.trim() ? picked.trim() : null
+  } catch {
+    return null
+  }
+}
+
+export interface DirEntry {
+  name: string
+  path: string
+}
+
+export interface ListDirsResponse {
+  root: string
+  host_root: string
+  current: string
+  parent: string
+  entries: DirEntry[]
+}
+
+export async function listDirs(path?: string): Promise<ListDirsResponse> {
+  const q = path ? `?path=${encodeURIComponent(path)}` : ''
+  return requestJson<ListDirsResponse>(`/api/v1/fs/dirs${q}`)
+}
+
+export async function createDir(parent: string, name: string): Promise<DirEntry> {
+  return requestJson<DirEntry>('/api/v1/fs/mkdir', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parent, name }),
+  })
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(apiUrl(path), init)
   if (!resp.ok) {

@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <NCard title="任务管理">
+  <NCard title="任务管理" size="small" class="smh-manage-fit">
     <template #header-extra>
       <NButton size="small" @click="tasksStore.loadTasks(activeTab)">
         <template #icon><NIcon><RefreshOutline /></NIcon></template>
@@ -210,26 +210,29 @@ onBeforeUnmount(() => {
       </NButton>
     </template>
 
-    <NTabs :value="activeTab" type="line" animated @update:value="handleTabChange">
-      <NTabPane name="all" :tab="`全部 (${tasksStore.counts.all})`" />
-      <NTabPane name="draft" :tab="`配置中 (${tasksStore.counts.draft})`" />
-      <NTabPane name="queue" :tab="`排队运行中 (${tasksStore.counts.queue})`" />
-      <NTabPane name="completed" :tab="`已完成 (${tasksStore.counts.completed})`" />
-    </NTabs>
+    <div class="smh-manage-top">
+      <NTabs :value="activeTab" type="line" animated @update:value="handleTabChange">
+        <NTabPane name="all" :tab="`全部 (${tasksStore.counts.all})`" />
+        <NTabPane name="draft" :tab="`配置中 (${tasksStore.counts.draft})`" />
+        <NTabPane name="queue" :tab="`排队运行中 (${tasksStore.counts.queue})`" />
+        <NTabPane name="completed" :tab="`已完成 (${tasksStore.counts.completed})`" />
+      </NTabs>
 
-    <div
-      v-if="activeTab === 'queue' && tasksStore.tasks.length > 0"
-      class="heti smh-prose"
-      style="margin-bottom: 12px; font-size: 13px"
-    >
-      <p>
-        全局严格串行执行。运行中条目锁定置顶不可拖动；其余排队条目可拖动左侧把手调整顺序，点击「停止」将自动退回配置中（若停止正在运行的任务，下一条会自动启动）。
-      </p>
+      <div
+        v-if="activeTab === 'queue' && tasksStore.tasks.length > 0"
+        class="heti smh-prose"
+        style="margin-bottom: 10px; font-size: 13px"
+      >
+        <p style="margin: 0">
+          全局严格串行执行。运行中条目锁定置顶不可拖动；其余排队条目可拖动左侧把手调整顺序，点击「停止」将自动退回配置中（若停止正在运行的任务，下一条会自动启动）。
+        </p>
+      </div>
     </div>
 
-    <NEmpty v-if="tasksStore.tasks.length === 0" description="当前分组暂无任务" style="padding: 36px 0" />
+    <div class="smh-task-scroll">
+      <NEmpty v-if="tasksStore.tasks.length === 0" description="当前分组暂无任务" style="padding: 36px 0" />
 
-    <NSpace v-else vertical :size="10">
+      <NSpace v-else vertical :size="10">
       <div
         v-for="(task, idx) in tasksStore.tasks"
         :key="task.id"
@@ -357,7 +360,8 @@ onBeforeUnmount(() => {
           </NButton>
         </NSpace>
       </div>
-    </NSpace>
+      </NSpace>
+    </div>
 
     <!-- 第一次删除弹窗：选择删除范围 -->
     <NModal
@@ -414,6 +418,32 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.smh-manage-fit {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.smh-manage-fit :deep(.n-card__content) {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-manage-top {
+  flex: 0 0 auto;
+}
+
+.smh-task-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
 .smh-task-row {
   display: flex;
   align-items: center;

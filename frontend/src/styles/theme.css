@@ -2,10 +2,10 @@
 
 :root,
 html[data-theme='nord-stage'] {
-  --smh-bg: #d9dce2;
-  --smh-surface: #ebedf2;
-  --smh-surface-muted: #dde0e7;
-  --smh-border: #bec3ce;
+  --smh-bg: #d4d8e0;
+  --smh-surface: #eaecef;
+  --smh-surface-muted: #dce0e8;
+  --smh-border: #bcc2ce;
   --smh-text: #181a1f;
   --smh-text-muted: #4b505c;
   --smh-primary: #c8102e;
@@ -15,10 +15,11 @@ html[data-theme='nord-stage'] {
   --smh-sider-bg: linear-gradient(180deg, #bc122d 0%, #9b0d23 100%);
   --smh-sider-text: #fafbfd;
   --smh-sider-mark: #fcd34d;
-  --smh-sider-border: rgba(255, 255, 255, 0.18);
-  --smh-header-bg: #e2e5ec;
-  --smh-header-accent: #c8102e;
-  --smh-hero-bg: linear-gradient(135deg, #e9ebf0 0%, #e9dfe3 60%, #e2cfd6 100%);
+  --smh-sider-border: rgba(255, 255, 255, 0.2);
+  --smh-header-bg: linear-gradient(90deg, #9e0e24 0%, #b8122c 55%, #c8102e 100%);
+  --smh-header-text: #fafbfd;
+  --smh-header-accent: #8b0c20;
+  --smh-hero-bg: linear-gradient(135deg, #eceef3 0%, #eedce1 55%, #e5c6cf 100%);
   --smh-font-sans: 'LXGW WenKai', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --smh-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
 }
@@ -39,6 +40,7 @@ html[data-theme='yamaha-montage'] {
   --smh-sider-mark: #38bdf8;
   --smh-sider-border: #263042;
   --smh-header-bg: #131720;
+  --smh-header-text: #f4f7fb;
   --smh-header-accent: #2998ff;
   --smh-hero-bg: #131720;
 }
@@ -82,10 +84,21 @@ body,
   border-bottom-color: var(--smh-primary);
 }
 
-/* 硬件面板细节：侧边栏品牌顶线与激活指示灯 */
+/* 硬件面板细节：侧边栏品牌顶线与卡片红色立标 */
 .smh-led-bar {
   height: 3px;
   width: 100%;
   background: var(--smh-primary);
   box-shadow: 0 0 10px var(--smh-led-glow);
+}
+
+html[data-theme='nord-stage'] .n-card-header__main::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--smh-primary);
+  margin-right: 8px;
+  vertical-align: -2px;
 }

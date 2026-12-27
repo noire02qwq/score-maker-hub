@@ -45,7 +45,7 @@ function draw() {
   const isDark = themeStore.isDark
 
   ctx.clearRect(0, 0, W, H)
-  ctx.fillStyle = isDark ? '#0B0D11' : '#F5F5F4'
+  ctx.fillStyle = isDark ? '#0B0D11' : '#DCE0E8'
   ctx.fillRect(0, 0, W, H)
 
   const minPitch = 28
@@ -57,7 +57,7 @@ function draw() {
   for (let p = minPitch; p <= maxPitch; p++) {
     const y = (maxPitch - p) * rowH
     const isBlack = [1, 3, 6, 8, 10].includes(p % 12)
-    ctx.fillStyle = isDark ? (isBlack ? '#0F131B' : '#131720') : isBlack ? '#EBEBEB' : '#FFFFFF'
+    ctx.fillStyle = isDark ? (isBlack ? '#0F131B' : '#131720') : isBlack ? '#DCE0E8' : '#EAECEF'
     ctx.fillRect(0, y, W, rowH)
     if (p % 12 === 0) {
       ctx.strokeStyle = isDark ? 'rgba(41,152,255,0.22)' : 'rgba(200,16,46,0.16)'

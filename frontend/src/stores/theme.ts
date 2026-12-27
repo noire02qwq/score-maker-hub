@@ -62,7 +62,7 @@ export const useThemeStore = defineStore('theme', () => {
         },
       }
     }
-    // Nord Stage 4：红 / 哑光灰 / 柔白（经典 Nord Red 侧边机身与防眩目冷灰面板）
+    // Nord Stage 4：经典 L 形 Nord Red 机身 + 防眩目哑光灰面板
     return {
       common: {
         fontFamily: "'LXGW WenKai', 'PingFang SC', 'Microsoft YaHei', sans-serif",
@@ -71,16 +71,16 @@ export const useThemeStore = defineStore('theme', () => {
         primaryColorHover: '#A80D26',
         primaryColorPressed: '#8C0A1F',
         primaryColorSuppl: '#E11D48',
-        bodyColor: '#D9DCE2',
-        cardColor: '#EBEDF2',
-        modalColor: '#EBEDF2',
+        bodyColor: '#D4D8E0',
+        cardColor: '#EAECEF',
+        modalColor: '#EAECEF',
         popoverColor: '#F2F4F8',
-        tableColor: '#EBEDF2',
+        tableColor: '#EAECEF',
         inputColor: '#F5F6F9',
-        actionColor: '#E0E3EA',
-        hoverColor: '#E1E4EC',
-        borderColor: '#BEC3CE',
-        dividerColor: '#C9CDD8',
+        actionColor: '#DCE0E8',
+        hoverColor: '#DEE2EA',
+        borderColor: '#BCC2CE',
+        dividerColor: '#C5CAD6',
         textColorBase: '#181A1F',
         textColor1: '#181A1F',
         textColor2: '#383C46',
@@ -88,16 +88,17 @@ export const useThemeStore = defineStore('theme', () => {
         borderRadius: '10px',
       },
       Layout: {
-        color: '#D9DCE2',
-        headerColor: '#E2E5EC',
-        headerBorderColor: '#BEC3CE',
+        color: '#D4D8E0',
+        headerColor: '#B5122B',
+        headerBorderColor: '#8B0C20',
+        headerTextColor: '#FAFBFD',
         siderColor: '#B5122B',
         siderBorderColor: '#8B0C20',
       },
       Card: {
-        color: '#EBEDF2',
-        colorEmbedded: '#DFE2E9',
-        borderColor: '#BEC3CE',
+        color: '#EAECEF',
+        colorEmbedded: '#DCE0E8',
+        borderColor: '#BCC2CE',
         titleTextColor: '#181A1F',
       },
       Menu: {
@@ -117,21 +118,30 @@ export const useThemeStore = defineStore('theme', () => {
         itemIconColorChildActive: '#FFFFFF',
       },
       DataTable: {
-        thColor: '#DFE2E9',
-        tdColor: '#EBEDF2',
-        tdColorHover: '#E3E6EE',
-        borderColor: '#C5C9D4',
+        thColor: '#DCE0E8',
+        tdColor: '#EAECEF',
+        tdColorHover: '#E1E5ED',
+        borderColor: '#C2C7D3',
       },
       Radio: {
-        buttonColor: '#DFE2E9',
+        buttonColor: '#DCE0E8',
         buttonColorActive: '#C8102E',
         buttonTextColorActive: '#FFFFFF',
-        buttonBorderColor: '#B8BDC9',
+        buttonBorderColor: '#B4B9C6',
       },
       Tabs: {
         barColor: '#C8102E',
-        tabTextColorActiveLine: '#C8102E',
-        tabTextColorHoverLine: '#A80D26',
+        tabTextColorActiveLine: '#B5122B',
+        tabTextColorHoverLine: '#C8102E',
+        tabFontWeightActive: '700',
+      },
+      Progress: {
+        fillColor: '#C8102E',
+        fillColorInfo: '#C8102E',
+        fillColorProcessing: '#C8102E',
+        railColor: '#C5CAD6',
+        textColorLineOuter: '#272A33',
+        textColorLineInner: '#FFFFFF',
       },
     }
   })

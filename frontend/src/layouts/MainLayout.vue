@@ -51,6 +51,7 @@ const menuOptions: MenuOption[] = [
 
 const activeKey = computed(() => String(route.name || 'dashboard'))
 const pageTitle = computed(() => String(route.meta.title || '主页看板'))
+const isScrollPage = computed(() => route.name === 'settings')
 
 function toggleCollapse() {
   collapsed.value = !collapsed.value
@@ -129,15 +130,27 @@ onMounted(() => {
       <NLayoutHeader bordered class="smh-header">
         <span class="smh-header-title">{{ pageTitle }}</span>
         <NSpace align="center" :size="12">
-          <NTag :type="backendOnline ? 'success' : 'warning'" size="small" round>
+          <NTag
+            :type="backendOnline ? 'success' : 'warning'"
+            size="small"
+            round
+            class="smh-header-tag"
+          >
             {{ backendOnline ? `后端在线 · ${health?.storage.mode || 'mysql'}` : '后端未连接' }}
           </NTag>
-          <NTag size="small" round :bordered="false" :type="themeStore.isDark ? 'info' : 'error'">
+          <NTag
+            size="small"
+            round
+            :bordered="false"
+            :type="themeStore.isDark ? 'info' : 'error'"
+            class="smh-header-tag"
+          >
             {{ themeStore.resolved === 'yamaha-montage' ? 'Yamaha Montage M8x' : 'Nord Stage 4' }}
           </NTag>
           <NButton
             quaternary
             circle
+            class="smh-header-btn"
             :title="themeStore.isDark ? '切换至 Nord Stage 4（浅色）' : '切换至 Yamaha Montage M8x（深色）'"
             @click="handleQuickThemeToggle"
             aria-label="切换明暗主题"
@@ -152,7 +165,10 @@ onMounted(() => {
         </NSpace>
       </NLayoutHeader>
 
-      <NLayoutContent class="smh-content" :native-scrollbar="false">
+      <NLayoutContent
+        :class="['smh-content', isScrollPage ? 'smh-content--scroll' : 'smh-content--fit']"
+        :native-scrollbar="false"
+      >
         <router-view />
       </NLayoutContent>
     </NLayout>
@@ -174,7 +190,7 @@ onMounted(() => {
 }
 
 .smh-brand {
-  height: 60px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -207,22 +223,49 @@ onMounted(() => {
 }
 
 .smh-header {
-  height: 60px;
-  padding: 0 24px;
+  height: 56px;
+  padding: 0 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   background: var(--smh-header-bg);
-  border-top: 3px solid var(--smh-header-accent);
+  color: var(--smh-header-text);
+  border-bottom: 1px solid var(--smh-sider-border);
 }
 
 .smh-header-title {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
+  color: var(--smh-header-text);
+}
+
+.smh-header-btn {
+  color: var(--smh-header-text);
+}
+
+html[data-theme='nord-stage'] .smh-header-tag {
+  background: rgba(255, 255, 255, 0.94);
 }
 
 .smh-content {
-  padding: 24px;
+  height: calc(100vh - 56px);
   background: var(--smh-bg);
+}
+
+.smh-content--scroll {
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.smh-content--fit {
+  overflow: hidden;
+  padding: 14px 18px;
+}
+
+.smh-content--fit :deep(.n-layout-scroll-container) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 </style>

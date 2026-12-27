@@ -26,6 +26,7 @@ import {
 } from 'naive-ui'
 import { h, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { WeightStatus } from '../api/client'
+import DirectoryPickerInput from '../components/common/DirectoryPickerInput.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useThemeStore, type ThemeMode } from '../stores/theme'
 
@@ -169,18 +170,25 @@ const columns: DataTableColumns<WeightStatus> = [
     minWidth: 200,
     render: (row) => {
       if (row.status === 'downloading') {
+        const expected = row.expected_bytes || row.estimated_mb * 1024 * 1024
+        const downloaded = row.downloaded_bytes ?? 0
+        const pct =
+          row.percent && row.percent > 0
+            ? row.percent
+            : expected > 0 && downloaded > 0
+              ? Math.min(99, Math.max(1, Math.round((downloaded / expected) * 100)))
+              : 0
         return h('div', { style: 'width: 100%' }, [
           h(NProgress, {
             type: 'line',
-            percentage: row.percent ?? 0,
+            percentage: pct,
             processing: true,
-            height: 14,
-            indicatorPlacement: 'inside',
+            height: 10,
           }),
           h(
             'div',
             { class: 'smh-mono', style: 'font-size: 11px; color: var(--smh-text-muted); margin-top: 2px' },
-            `${formatBytes(row.downloaded_bytes ?? 0)} / ${formatBytes(row.expected_bytes ?? row.estimated_mb * 1024 * 1024)}`,
+            `${formatBytes(downloaded)} / ${formatBytes(expected)}`,
           ),
         ])
       }
@@ -395,13 +403,13 @@ onBeforeUnmount(() => {
         </NTag>
       </template>
       <NSpace vertical :size="10">
-        <NSpace :size="10" style="width: 100%" :wrap="false">
-          <NInput
-            v-model:value="outputDirInput"
-            placeholder="/data/outputs"
-            class="smh-mono"
-            style="max-width: 480px"
-          />
+        <NSpace :size="10" style="width: 100%" :wrap="false" align="center">
+          <div style="flex: 1; max-width: 560px">
+            <DirectoryPickerInput
+              v-model="outputDirInput"
+              placeholder="/data/outputs"
+            />
+          </div>
           <NButton type="primary" :loading="savingPath" @click="handleSaveOutputDir">
             <template #icon><NIcon><SaveOutline /></NIcon></template>
             保存路径

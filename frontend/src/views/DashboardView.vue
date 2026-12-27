@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MusicalNotesOutline, SettingsOutline } from '@vicons/ionicons5'
-import { NButton, NCard, NEmpty, NGrid, NGi, NIcon, NProgress, NSpace, NStatistic, NTag } from 'naive-ui'
+import { NButton, NCard, NEmpty, NIcon, NProgress, NSpace, NStatistic, NTag } from 'naive-ui'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Task } from '../api/client'
@@ -26,13 +26,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <NSpace vertical :size="20">
-    <NCard class="smh-hero">
+  <div class="smh-dashboard-fit">
+    <NCard class="smh-hero" size="small">
       <div class="smh-hero-inner">
         <div>
-          <h1 style="margin: 0 0 8px; font-size: 28px">数字乐谱手稿工坊</h1>
+          <h1 style="margin: 0 0 6px; font-size: 24px">数字乐谱手稿工坊</h1>
           <div class="heti smh-prose">
-            <p>
+            <p style="margin: 0">
               聚合 DuET、MuScriptor、Transkun、ByteDance Piano 与 Aria-AMT
               五大开源扒谱模型，提供统一配置、串行排队、实时音符块轨与多格式乐谱预览。
             </p>
@@ -52,106 +52,94 @@ onBeforeUnmount(() => {
       </div>
     </NCard>
 
-    <NGrid :cols="3" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
-      <NGi span="3 m:1">
-        <NCard class="smh-stat-card" hoverable @click="router.push({ name: 'manage', query: { tab: 'draft' } })">
-          <NStatistic label="配置中" :value="tasksStore.counts.draft" />
-        </NCard>
-      </NGi>
-      <NGi span="3 m:1">
-        <NCard class="smh-stat-card" hoverable @click="router.push({ name: 'manage', query: { tab: 'queue' } })">
-          <NStatistic label="排队运行中" :value="tasksStore.counts.queue" />
-        </NCard>
-      </NGi>
-      <NGi span="3 m:1">
-        <NCard class="smh-stat-card" hoverable @click="router.push({ name: 'manage', query: { tab: 'completed' } })">
-          <NStatistic label="已完成" :value="tasksStore.counts.completed" />
-        </NCard>
-      </NGi>
-    </NGrid>
+    <div class="smh-kpi-row">
+      <NCard size="small" class="smh-stat-card" hoverable @click="router.push({ name: 'manage', query: { tab: 'draft' } })">
+        <NStatistic label="配置中" :value="tasksStore.counts.draft" />
+      </NCard>
+      <NCard size="small" class="smh-stat-card" hoverable @click="router.push({ name: 'manage', query: { tab: 'queue' } })">
+        <NStatistic label="排队运行中" :value="tasksStore.counts.queue" />
+      </NCard>
+      <NCard size="small" class="smh-stat-card" hoverable @click="router.push({ name: 'manage', query: { tab: 'completed' } })">
+        <NStatistic label="已完成" :value="tasksStore.counts.completed" />
+      </NCard>
+    </div>
 
-    <NGrid :cols="3" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
-      <NGi span="3 l:1">
-        <NCard size="small" title="最近配置中">
-          <NEmpty
-            v-if="!tasksStore.dashboard?.recent.draft.length"
-            description="暂无配置中任务"
-            size="small"
-          />
-          <NSpace v-else vertical :size="8">
-            <div
-              v-for="t in tasksStore.dashboard.recent.draft"
-              :key="t.id"
-              class="smh-recent-item"
-              @click="openTask(t)"
-            >
-              <span class="smh-recent-name">{{ t.name }}</span>
-              <NTag size="tiny" :bordered="false">{{ t.model_id }}</NTag>
-            </div>
-          </NSpace>
-        </NCard>
-      </NGi>
+    <div class="smh-recent-grid">
+      <NCard size="small" title="最近配置中" class="smh-recent-card">
+        <NEmpty
+          v-if="!tasksStore.dashboard?.recent.draft.length"
+          description="暂无配置中任务"
+          size="small"
+        />
+        <NSpace v-else vertical :size="8">
+          <div
+            v-for="t in tasksStore.dashboard.recent.draft"
+            :key="t.id"
+            class="smh-recent-item"
+            @click="openTask(t)"
+          >
+            <span class="smh-recent-name">{{ t.name }}</span>
+            <NTag size="tiny" :bordered="false">{{ t.model_id }}</NTag>
+          </div>
+        </NSpace>
+      </NCard>
 
-      <NGi span="3 l:1">
-        <NCard size="small" title="最近排队运行中">
-          <NEmpty
-            v-if="!tasksStore.dashboard?.recent.queue.length"
-            description="当前队列空闲"
-            size="small"
-          />
-          <NSpace v-else vertical :size="8">
-            <div
-              v-for="t in tasksStore.dashboard.recent.queue"
-              :key="t.id"
-              class="smh-recent-item"
-              @click="openTask(t)"
-            >
-              <div style="flex: 1; min-width: 0">
-                <div style="display: flex; justify-content: space-between; gap: 8px">
-                  <span class="smh-recent-name">{{ t.name }}</span>
-                  <NTag size="tiny" :type="t.status === 'running' ? 'info' : 'warning'">
-                    {{ t.status === 'running' ? '运行中' : '排队' }}
-                  </NTag>
-                </div>
-                <NProgress
-                  v-if="t.status === 'running'"
-                  type="line"
-                  :percentage="t.progress"
-                  processing
-                  :height="6"
-                  style="margin-top: 4px"
-                />
+      <NCard size="small" title="最近排队运行中" class="smh-recent-card">
+        <NEmpty
+          v-if="!tasksStore.dashboard?.recent.queue.length"
+          description="当前队列空闲"
+          size="small"
+        />
+        <NSpace v-else vertical :size="8">
+          <div
+            v-for="t in tasksStore.dashboard.recent.queue"
+            :key="t.id"
+            class="smh-recent-item"
+            @click="openTask(t)"
+          >
+            <div style="flex: 1; min-width: 0">
+              <div style="display: flex; justify-content: space-between; gap: 8px">
+                <span class="smh-recent-name">{{ t.name }}</span>
+                <NTag size="tiny" :type="t.status === 'running' ? 'info' : 'warning'">
+                  {{ t.status === 'running' ? '运行中' : '排队' }}
+                </NTag>
               </div>
+              <NProgress
+                v-if="t.status === 'running'"
+                type="line"
+                :percentage="t.progress"
+                processing
+                :height="6"
+                style="margin-top: 4px"
+              />
             </div>
-          </NSpace>
-        </NCard>
-      </NGi>
+          </div>
+        </NSpace>
+      </NCard>
 
-      <NGi span="3 l:1">
-        <NCard size="small" title="最近已完成">
-          <NEmpty
-            v-if="!tasksStore.dashboard?.recent.completed.length"
-            description="暂无已完成任务"
-            size="small"
-          />
-          <NSpace v-else vertical :size="8">
-            <div
-              v-for="t in tasksStore.dashboard.recent.completed"
-              :key="t.id"
-              class="smh-recent-item"
-              @click="openTask(t)"
-            >
-              <span class="smh-recent-name">{{ t.name }}</span>
-              <NTag size="tiny" :type="t.status === 'failed' ? 'error' : 'success'">
-                {{ t.status === 'failed' ? '失败' : '已完成' }}
-              </NTag>
-            </div>
-          </NSpace>
-        </NCard>
-      </NGi>
-    </NGrid>
+      <NCard size="small" title="最近已完成" class="smh-recent-card">
+        <NEmpty
+          v-if="!tasksStore.dashboard?.recent.completed.length"
+          description="暂无已完成任务"
+          size="small"
+        />
+        <NSpace v-else vertical :size="8">
+          <div
+            v-for="t in tasksStore.dashboard.recent.completed"
+            :key="t.id"
+            class="smh-recent-item"
+            @click="openTask(t)"
+          >
+            <span class="smh-recent-name">{{ t.name }}</span>
+            <NTag size="tiny" :type="t.status === 'failed' ? 'error' : 'success'">
+              {{ t.status === 'failed' ? '失败' : '已完成' }}
+            </NTag>
+          </div>
+        </NSpace>
+      </NCard>
+    </div>
 
-    <NCard title="环境与模型就绪状态">
+    <NCard size="small" title="环境与模型就绪状态" class="smh-env-card">
       <template #header-extra>
         <NButton size="small" quaternary type="primary" @click="router.push({ name: 'settings' })">
           <template #icon><NIcon><SettingsOutline /></NIcon></template>
@@ -171,16 +159,34 @@ onBeforeUnmount(() => {
         <NTag type="info"> 默认端口：<span class="smh-mono">947</span> </NTag>
       </NSpace>
     </NCard>
-  </NSpace>
+  </div>
 </template>
 
 <style scoped>
+.smh-dashboard-fit {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .smh-hero {
+  flex: 0 0 auto;
   background: var(--smh-hero-bg);
   border-left: 5px solid var(--smh-primary);
 }
 
+.smh-kpi-row {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .smh-stat-card {
+  cursor: pointer;
   border-top: 3px solid var(--smh-border);
   transition: border-color 0.15s ease;
 }
@@ -189,17 +195,42 @@ onBeforeUnmount(() => {
   border-top-color: var(--smh-primary);
 }
 
+.smh-recent-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.smh-recent-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.smh-recent-card :deep(.n-card__content) {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.smh-env-card {
+  flex: 0 0 auto;
+}
+
 .smh-hero-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
   flex-wrap: wrap;
 }
 
 .smh-cta {
-  min-width: 180px;
-  height: 52px;
+  min-width: 170px;
+  height: 48px;
   font-size: 16px;
   font-weight: 700;
 }
@@ -224,5 +255,15 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .smh-dashboard-fit {
+    overflow-y: auto;
+  }
+  .smh-kpi-row,
+  .smh-recent-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
