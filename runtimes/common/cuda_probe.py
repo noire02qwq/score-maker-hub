@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -135,9 +136,73 @@ def probe_torch() -> dict:
     }
 
 
-def probe_cuda() -> dict:
+_TORCH_PROBE_CODE = """
+import json
+try:
+    import torch
+except Exception as exc:
+    print(json.dumps({"available": False, "version": None, "build": None, "name": None, "reason": f"当前环境未安装 PyTorch: {exc}"}, ensure_ascii=False))
+    raise SystemExit(0)
+build = getattr(torch, "__version__", None)
+cuda_ver = getattr(getattr(torch, "version", None), "cuda", None)
+if not cuda_ver:
+    print(json.dumps({"available": False, "version": None, "build": build, "name": None, "reason": f"当前 PyTorch 为 CPU 构建（{build}）"}, ensure_ascii=False))
+    raise SystemExit(0)
+try:
+    ok = bool(torch.cuda.is_available())
+except Exception as exc:
+    print(json.dumps({"available": False, "version": cuda_ver, "build": build, "name": None, "reason": f"CUDA 初始化失败: {exc}"}, ensure_ascii=False))
+    raise SystemExit(0)
+if not ok:
+    print(json.dumps({"available": False, "version": cuda_ver, "build": build, "name": None, "reason": f"PyTorch 带 CUDA {cuda_ver}，但 torch.cuda.is_available() 为 false"}, ensure_ascii=False))
+    raise SystemExit(0)
+name = None
+try:
+    name = torch.cuda.get_device_name(0)
+except Exception:
+    pass
+print(json.dumps({"available": True, "version": cuda_ver, "build": build, "name": name, "reason": ""}, ensure_ascii=False))
+"""
+
+
+def probe_torch_in_python(python_exe: str) -> dict:
+    try:
+        res = subprocess.run(
+            [python_exe, "-c", _TORCH_PROBE_CODE],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {
+            "available": False,
+            "version": None,
+            "build": None,
+            "name": None,
+            "reason": f"无法执行运行时 Python 探测 ({python_exe}): {exc}",
+        }
+    line = (res.stdout or "").strip().splitlines()
+    if line:
+        try:
+            data = json.loads(line[-1])
+            if isinstance(data, dict) and "available" in data:
+                return data
+        except json.JSONDecodeError:
+            pass
+    err = (res.stderr or res.stdout or "").strip()[-300:]
+    return {
+        "available": False,
+        "version": None,
+        "build": None,
+        "name": None,
+        "reason": f"PyTorch CUDA 探测失败 (exit {res.returncode}): {err}",
+    }
+
+
+def probe_cuda(torch_python: str | None = None) -> dict:
     host = probe_host()
-    torch_info = probe_torch()
+    torch_info = probe_torch_in_python(torch_python) if torch_python else probe_torch()
     host_ok = bool(host.get("available"))
     torch_ok = bool(torch_info.get("available"))
     reason = ""

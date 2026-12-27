@@ -1,9 +1,13 @@
-# NVIDIA GPU 透传覆盖：
+# NVIDIA GPU 透传覆盖（同时将双运行时构建为 CUDA 版 PyTorch）：
 #   powershell -File scripts\services.ps1 up -Mode docker -Gpu
 # 或等价命令：
-#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 services:
   runtime-band:
+    build:
+      args:
+        DEVICE: cuda
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cu126}
     deploy:
       resources:
         reservations:
@@ -16,6 +20,7 @@ services:
     build:
       args:
         DEVICE: cuda
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cu126}
     deploy:
       resources:
         reservations:

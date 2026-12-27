@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,8 +28,10 @@ def main() -> int:
 
     variant = str(cfg.get("variant") or "medium-double")
     bs = str(int(cfg.get("batch_size") or 1))
+    sibling = Path(sys.executable).parent / ("aria-amt.exe" if os.name == "nt" else "aria-amt")
+    aria_bin = str(sibling) if sibling.is_file() else (shutil.which("aria-amt") or "aria-amt")
     cmd = [
-        "aria-amt",
+        aria_bin,
         "transcribe",
         variant,
         str(ckpt),

@@ -94,8 +94,9 @@ services:
       context: .
       dockerfile: runtimes/band/Dockerfile
       args:
+        DEVICE: ${RUNTIME_BUILD_DEVICE:-cpu}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
-        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cu128}
+        TORCH_INDEX: ${TORCH_INDEX:-}
     image: score-maker-hub-runtime-band
     ports:
       - "${RUNTIME_BAND_PORT:-24201}:8201"
@@ -120,8 +121,9 @@ services:
       context: .
       dockerfile: runtimes/piano/Dockerfile
       args:
-        DEVICE: cpu
+        DEVICE: ${RUNTIME_BUILD_DEVICE:-cpu}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        TORCH_INDEX: ${TORCH_INDEX:-}
     image: score-maker-hub-runtime-piano
     ports:
       - "${RUNTIME_PIANO_PORT:-24202}:8202"

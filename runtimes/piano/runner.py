@@ -64,10 +64,14 @@ def health() -> dict:
 
 @app.get("/internal/capabilities")
 def capabilities() -> dict:
+    all_venvs = sorted(set(MODEL_VENV_MAP.values()))
+    installed = [v for v in all_venvs if Path(f"/opt/venvs/{v}/bin/python").is_file()]
+    probe_py = resolve_venv_python("duet-transkun")
     return {
         "role": ROLE,
-        "cuda": cuda_probe.probe_cuda(),
-        "venvs": sorted(set(MODEL_VENV_MAP.values())),
+        "cuda": cuda_probe.probe_cuda(torch_python=probe_py if probe_py != sys.executable else None),
+        "venvs": all_venvs,
+        "installed_venvs": installed,
     }
 
 
