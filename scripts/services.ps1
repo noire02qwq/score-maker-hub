@@ -10,14 +10,15 @@
 #   powershell -File scripts\services.ps1 status
 #   powershell -File scripts\services.ps1 logs [service] [-Follow]
 #   powershell -File scripts\services.ps1 weights [all|status|<model_id>] [-Source hf-mirror|hf]
+#   powershell -File scripts\services.ps1 migrate [up|down|status|version] [-Mode mysql|sqlite]
 
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deps", "cuda", "build", "up", "down", "restart", "status", "logs", "weights", "help")]
+    [ValidateSet("deps", "cuda", "build", "up", "down", "restart", "status", "logs", "weights", "migrate", "help")]
     [string]$Command = "help",
     [Parameter(Position = 1)]
     [string]$Target = "",
-    [ValidateSet("docker", "local", "auto")]
+    [ValidateSet("docker", "local", "auto", "mysql", "sqlite")]
     [string]$Mode = "auto",
     [switch]$Gpu,
     [switch]$CpuOnly,
@@ -51,6 +52,8 @@ Score Maker Hub 统一运维入口 (默认前端端口: 947)
   status                                  查看服务状态与健康检查
   logs [service] [-Follow]                查看容器日志
   weights [status|all|<id>] [-Source ...] 查看或预下载模型权重至 data/models/
+  migrate [up|down|status|version] [-Mode mysql|sqlite]
+                                          执行 pressly/goose v3 数据库迁移
   help                                    显示本帮助
 "@
 }
@@ -268,6 +271,21 @@ switch ($Command) {
             Show-WeightsStatus
         } else {
             Download-Weights -Target $Target -Source $Source
+        }
+    }
+    "migrate" {
+        Use-ProjectCaches
+        Import-ProjectEnv
+        $go = Get-GoExe
+        if (-not $go) { throw "未检测到 go，无法执行数据库迁移" }
+        $action = if ($Target) { $Target } else { "status" }
+        $dbMode = if ($Mode -eq "mysql" -or $Mode -eq "sqlite") { $Mode } elseif ($env:STORAGE_MODE) { $env:STORAGE_MODE } else { "mysql" }
+        Push-Location (Join-Path $script:RepoRoot "backend")
+        try {
+            & $go run ./cmd/migrate -mode $dbMode $action
+            if ($LASTEXITCODE -ne 0) { throw "数据库迁移失败 (mode=$dbMode action=$action)" }
+        } finally {
+            Pop-Location
         }
     }
 }
