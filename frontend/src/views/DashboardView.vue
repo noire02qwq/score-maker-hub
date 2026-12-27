@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MusicalNotesOutline, SettingsOutline } from '@vicons/ionicons5'
+import { BookOutline, MusicalNotesOutline, SettingsOutline } from '@vicons/ionicons5'
 import { NButton, NCard, NEmpty, NIcon, NProgress, NSpace, NStatistic, NTag } from 'naive-ui'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -28,7 +28,18 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="smh-page-shell">
-    <AppPageHeader title="主页看板" />
+    <AppPageHeader title="主页看板">
+      <template #right>
+        <NButton
+          size="small"
+          class="smh-hdr-btn"
+          @click="router.push({ name: 'settings', hash: '#user-guide' })"
+        >
+          <template #icon><NIcon><BookOutline /></NIcon></template>
+          使用说明
+        </NButton>
+      </template>
+    </AppPageHeader>
     <div class="smh-dashboard-fit">
     <NCard class="smh-hero" size="small">
       <div class="smh-hero-inner">
@@ -144,10 +155,21 @@ onBeforeUnmount(() => {
 
     <NCard size="small" title="环境与模型就绪状态" class="smh-env-card">
       <template #header-extra>
-        <NButton size="small" quaternary type="primary" @click="router.push({ name: 'settings' })">
-          <template #icon><NIcon><SettingsOutline /></NIcon></template>
-          进入设置
-        </NButton>
+        <NSpace :size="6">
+          <NButton
+            size="small"
+            quaternary
+            type="primary"
+            @click="router.push({ name: 'settings', hash: '#user-guide' })"
+          >
+            <template #icon><NIcon><BookOutline /></NIcon></template>
+            查看使用说明
+          </NButton>
+          <NButton size="small" quaternary type="primary" @click="router.push({ name: 'settings' })">
+            <template #icon><NIcon><SettingsOutline /></NIcon></template>
+            进入设置
+          </NButton>
+        </NSpace>
       </template>
       <NSpace :size="10" wrap>
         <NTag :type="settingsStore.cudaAvailable ? 'success' : 'warning'">
@@ -220,6 +242,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
 }
 
 .smh-recent-card :deep(.n-card__content) {

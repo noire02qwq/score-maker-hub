@@ -186,7 +186,7 @@ onMounted(() => {
       </div>
     </NLayoutSider>
 
-    <NLayout>
+    <NLayout class="smh-main-layout" content-style="height: 100%; overflow: hidden;">
       <div class="smh-main-viewport">
         <router-view />
       </div>

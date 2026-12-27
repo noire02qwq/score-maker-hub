@@ -227,16 +227,16 @@ onBeforeUnmount(() => {
               v-if="studioStore.isBusy"
               type="info"
               :bordered="false"
-              style="margin-bottom: 10px"
+              style="margin-bottom: 8px"
             >
               当前任务正在后台运行；直接点击任意模型或上传新音频即可新建下一条任务并排入串行队列。
             </NAlert>
-            <div class="heti smh-prose" style="margin-bottom: 10px; font-size: 13px">
+            <div class="heti smh-prose" style="margin-bottom: 8px; font-size: 12px">
               <p style="margin: 0">
                 第一步选择扒谱模型，上传音频（DuET 额外支持演奏 MIDI），并设置输出目录父路径。
               </p>
             </div>
-            <NSpace vertical :size="10">
+            <NSpace vertical :size="8">
               <NCard
                 v-for="m in settingsStore.models"
                 :key="m.id"
@@ -254,16 +254,16 @@ onBeforeUnmount(() => {
                     <NTag
                       v-if="m.available"
                       :type="modelWeightsReady(m.id) ? 'success' : 'warning'"
-                      size="small"
+                      size="tiny"
                     >
                       {{ modelWeightsReady(m.id) ? '权重就绪' : '待下载权重' }}
                     </NTag>
-                    <NTag :type="m.available ? 'info' : 'error'" size="small">
+                    <NTag :type="m.available ? 'info' : 'error'" size="tiny">
                       {{ m.available ? (m.category === 'band' ? '乐队多乐器' : '钢琴谱') : '已锁定' }}
                     </NTag>
                   </NSpace>
                 </template>
-                <div class="heti smh-prose" style="font-size: 12px">
+                <div class="heti smh-prose smh-model-desc">
                   <p style="margin: 0">{{ m.description }}</p>
                 </div>
                 <NSpace
@@ -279,8 +279,8 @@ onBeforeUnmount(() => {
                     前往设置配置
                   </NButton>
                 </NSpace>
-                <NSpace v-else-if="!modelWeightsReady(m.id)" justify="end" style="margin-top: 6px" @click.stop>
-                  <NButton size="small" quaternary type="primary" @click="goToGate('settings_weights')">
+                <NSpace v-else-if="!modelWeightsReady(m.id)" justify="end" style="margin-top: 4px" @click.stop>
+                  <NButton size="tiny" quaternary type="primary" @click="goToGate('settings_weights')">
                     前往设置下载模型
                   </NButton>
                 </NSpace>
@@ -290,7 +290,7 @@ onBeforeUnmount(() => {
 
           <div class="smh-studio-scroll">
             <NCard size="small" title="音频与输出配置">
-              <NSpace vertical :size="14">
+              <NSpace vertical :size="12">
                 <NUpload
                   :max="1"
                   :accept="acceptExts"
@@ -298,8 +298,8 @@ onBeforeUnmount(() => {
                   @change="handleFileChange"
                 >
                   <NUploadDragger>
-                    <div style="padding: 20px 0">
-                      <NIcon size="36" style="color: var(--smh-primary)">
+                    <div style="padding: 14px 0">
+                      <NIcon size="32" style="color: var(--smh-primary)">
                         <CloudUploadOutline />
                       </NIcon>
                       <div style="font-weight: 600; margin-top: 6px">
@@ -345,23 +345,66 @@ onBeforeUnmount(() => {
 
       <!-- Tab 2: 编写 -->
       <div v-else-if="activeTab === 'compose'" class="smh-studio-pane">
-        <div class="smh-studio-scroll">
-          <NSpace vertical :size="14">
+        <!-- MuScriptor 专属双栏自适应布局：左配置 + 右状态与实时音符块轨 -->
+        <div v-if="studioStore.modelId === 'muscriptor'" class="smh-compose-split">
+          <NCard size="small" title="模型详细配置：muscriptor" class="smh-pane-card">
+            <NAlert
+              v-if="!studioStore.currentTask"
+              type="info"
+              :bordered="false"
+              style="margin-bottom: 10px"
+            >
+              尚未创建任务，请先在「配置」页上传音频并点击下一步。
+            </NAlert>
+            <MuScriptorForm
+              :config="studioStore.modelConfig"
+              :cuda-available="settingsStore.cudaAvailable"
+              :instrument-groups="studioStore.instrumentGroups"
+              :disabled="studioStore.isBusy"
+              @update:config="(v) => (studioStore.modelConfig = v)"
+            />
+          </NCard>
+
+          <div class="smh-compose-right">
+            <NCard size="small" title="执行状态" class="smh-status-card">
+              <NSpace vertical :size="6">
+                <NSpace align="center" justify="space-between">
+                  <span style="font-size: 13px">
+                    {{ studioStore.liveStage || studioStore.currentTask?.stage_text || '等待运行' }}
+                  </span>
+                  <span class="smh-mono" style="font-size: 12px">{{ studioStore.liveProgress }}%</span>
+                </NSpace>
+                <NProgress
+                  type="line"
+                  :percentage="studioStore.liveProgress"
+                  :processing="studioStore.isRunning"
+                  :status="studioStore.liveError ? 'error' : studioStore.liveProgress === 100 ? 'success' : 'default'"
+                />
+                <NAlert v-if="studioStore.liveError" type="error" :bordered="false">
+                  {{ studioStore.liveError }}
+                </NAlert>
+              </NSpace>
+            </NCard>
+
+            <div class="smh-live-slot">
+              <LiveNoteTrack
+                :notes="studioStore.liveNotes"
+                :beat-grid="studioStore.beatGrid"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- 其他 4 个钢琴模型：紧凑单屏自适应布局 -->
+        <div v-else class="smh-studio-scroll">
+          <NSpace vertical :size="12">
             <NAlert v-if="!studioStore.currentTask" type="info" :bordered="false">
               尚未创建任务，请先在「配置」页上传音频并点击下一步。
             </NAlert>
 
             <NCard size="small" :title="`模型详细配置：${studioStore.modelId}`">
-              <MuScriptorForm
-                v-if="studioStore.modelId === 'muscriptor'"
-                :config="studioStore.modelConfig"
-                :cuda-available="settingsStore.cudaAvailable"
-                :instrument-groups="studioStore.instrumentGroups"
-                :disabled="studioStore.isBusy"
-                @update:config="(v) => (studioStore.modelConfig = v)"
-              />
               <DuETForm
-                v-else-if="studioStore.modelId === 'duet'"
+                v-if="studioStore.modelId === 'duet'"
                 :config="studioStore.modelConfig"
                 :cuda-available="settingsStore.cudaAvailable"
                 :disabled="studioStore.isBusy"
@@ -407,13 +450,6 @@ onBeforeUnmount(() => {
                 </NAlert>
               </NSpace>
             </NCard>
-
-            <!-- MuScriptor 专属实时音符块轨 -->
-            <LiveNoteTrack
-              v-if="studioStore.modelId === 'muscriptor'"
-              :notes="studioStore.liveNotes"
-              :beat-grid="studioStore.beatGrid"
-            />
           </NSpace>
         </div>
 
@@ -480,7 +516,7 @@ onBeforeUnmount(() => {
 .smh-studio-body {
   flex: 1 1 0;
   min-height: 0;
-  padding: 14px 18px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -499,7 +535,53 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: grid;
   grid-template-columns: 1.25fr 1fr;
-  gap: 14px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+
+.smh-compose-split {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(340px, 1.05fr) minmax(360px, 1.15fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+
+.smh-pane-card {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-pane-card :deep(.n-card__content) {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.smh-compose-right {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.smh-status-card {
+  flex: 0 0 auto;
+}
+
+.smh-live-slot {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
@@ -515,14 +597,31 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 10px;
-  margin-top: 10px;
+  padding-top: 8px;
+  margin-top: 8px;
   border-top: 1px solid var(--smh-border);
 }
 
 .smh-model-card {
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.smh-model-card :deep(.n-card-header) {
+  padding: 8px 12px;
+}
+
+.smh-model-card :deep(.n-card__content) {
+  padding: 0 12px 8px;
+}
+
+.smh-model-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .smh-model-card.is-selected {
@@ -535,9 +634,11 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 
-@media (max-width: 900px) {
-  .smh-config-grid {
+@media (max-width: 960px) {
+  .smh-config-grid,
+  .smh-compose-split {
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
     overflow-y: auto;
   }
 }

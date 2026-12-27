@@ -41,7 +41,8 @@ defineProps<{
 .smh-pdf-frame {
   flex: 1 1 0;
   width: 100%;
-  min-height: 360px;
+  height: 100%;
+  min-height: 0;
   border: 1px solid var(--smh-border);
   border-radius: 8px;
   background: #ffffff;

@@ -24,7 +24,8 @@ import {
   useMessage,
   type DataTableColumns,
 } from 'naive-ui'
-import { h, onBeforeUnmount, onMounted, ref } from 'vue'
+import { h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import type { WeightStatus } from '../api/client'
 import DirectoryPickerInput from '../components/common/DirectoryPickerInput.vue'
 import AppPageHeader from '../components/layout/AppPageHeader.vue'
@@ -32,6 +33,7 @@ import { useSettingsStore } from '../stores/settings'
 import { useThemeStore, type ThemeMode } from '../stores/theme'
 
 const message = useMessage()
+const route = useRoute()
 const themeStore = useThemeStore()
 const settingsStore = useSettingsStore()
 
@@ -154,6 +156,13 @@ function jumpTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+async function scrollToHash(hash: string) {
+  const id = (hash || '').replace(/^#/, '')
+  if (!id) return
+  await nextTick()
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 const columns: DataTableColumns<WeightStatus> = [
   {
     title: '权重名称',
@@ -270,12 +279,20 @@ const columns: DataTableColumns<WeightStatus> = [
   },
 ]
 
+watch(
+  () => route.hash,
+  (h) => {
+    void scrollToHash(h)
+  },
+)
+
 onMounted(async () => {
   await settingsStore.loadAll()
   if (settingsStore.settings) {
     endpointInput.value = settingsStore.settings.hf_endpoint || 'https://hf-mirror.com'
     outputDirInput.value = settingsStore.settings.default_output_dir || '/data/outputs'
   }
+  await scrollToHash(route.hash)
 })
 
 onBeforeUnmount(() => {
@@ -551,6 +568,117 @@ onBeforeUnmount(() => {
       </div>
       <NDataTable :columns="columns" :data="settingsStore.weights" :bordered="false" size="small" />
     </NCard>
+
+    <NCard id="user-guide" title="详细使用说明">
+      <div class="heti smh-prose smh-guide-content">
+        <h3>一、快速上手流程（四步完成扒谱）</h3>
+        <ol>
+          <li>
+            <strong>准备环境与权重：</strong>在本页完成 CUDA 联合检测；如需使用 MuScriptor，先在 Hugging Face
+            分别为 Small / Medium / Large 同意模型许可并填入只读 Token；随后在「模型权重下载管理」中拉取所需权重。
+          </li>
+          <li>
+            <strong>新建与配置：</strong>从主页点击「开始制谱」进入制作工作台，在「配置」页选择模型并上传音频（DuET
+            额外支持演奏 <code>.mid/.midi</code>）。任务名称自动取自文件名（去后缀），输出目录留空则使用默认路径。
+          </li>
+          <li>
+            <strong>参数编写与排队运行：</strong>进入「编写」页按需调整模型参数（参数旁的 <code>?</code> 图标悬停可查看说明），点击「开始运行」后任务加入全局串行队列；即使离开页面或切换到其他任务配置，原任务仍会在后台持续运行。
+          </li>
+          <li>
+            <strong>预览与导出：</strong>完成后在「预览」页查看产物文件树，支持在线播放 MIDI（含钢琴卷帘与分轨开关）、浏览 MusicXML 五线谱、PDF 乐谱、音频与 JSON/CSV 数据，并支持在预览页或「任务管理」页一键导出成果 ZIP。
+          </li>
+        </ol>
+
+        <h3>二、五大模型对比与显存选型</h3>
+        <div class="smh-guide-table-wrap">
+          <table class="smh-guide-table">
+            <thead>
+              <tr>
+                <th>模型</th>
+                <th>适用场景</th>
+                <th>主要产物</th>
+                <th>硬件建议</th>
+                <th>授权说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>DuET</strong></td>
+                <td>钢琴音频 / 演奏 MIDI 转高质量双行乐谱</td>
+                <td>MusicXML / MIDI / NPZ / CSV / JSON</td>
+                <td>CPU 或 GPU 均可</td>
+                <td>Hugging Face 公开仓库</td>
+              </tr>
+              <tr>
+                <td><strong>MuScriptor</strong></td>
+                <td>多乐器乐队扒谱，支持乐器约束与实时音符块轨</td>
+                <td>MIDI / JSON / 节拍网格</td>
+                <td>Small/Medium 支持 CPU；Large（1.3B）自动半精度适配，8 GB 显存 GPU 可运行</td>
+                <td>Gated CC BY-NC 4.0（需 HF Token 并同意对应规格许可）</td>
+              </tr>
+              <tr>
+                <td><strong>Transkun V2</strong></td>
+                <td>高精度钢琴转录（擅长复调与踏板细节）</td>
+                <td>MIDI / 报告 JSON</td>
+                <td>CPU 或 GPU 均可（显存紧张时自动缩短窗口）</td>
+                <td>随包内置权重</td>
+              </tr>
+              <tr>
+                <td><strong>ByteDance Piano</strong></td>
+                <td>经典钢琴音符 + 延音踏板（CC64）检测</td>
+                <td>MIDI / 音符事件 JSON</td>
+                <td>CPU 或 GPU 均可（显存紧张时自动降段）</td>
+                <td>CC BY 4.0（Zenodo 权重）</td>
+              </tr>
+              <tr>
+                <td><strong>Aria-AMT</strong></td>
+                <td>真实/带环境噪钢琴录音鲁棒转录</td>
+                <td>MIDI / 日志 / 报告 JSON</td>
+                <td>刚需 CUDA GPU（8 GB 显存自动保持 <code>bs=1</code>）</td>
+                <td>EleutherAI 开源权重</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>三、GPU 显存自适应与串行队列机制</h3>
+        <ul>
+          <li>
+            <strong>低峰值显存加载与自动半精度：</strong>运行时默认启用
+            <code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code>。MuScriptor Large
+            在 CUDA 模式下会先于 CPU 构建与加载权重，按可用显存自动切换为 <code>bfloat16</code>（优先）或
+            <code>float16</code> 后再迁入显存（条件编码器保持 <code>fp32</code> 以保障音质），显著降低 8 GB 显卡的峰值显存占用。
+          </li>
+          <li>
+            <strong>OOM 自动降档与回退：</strong>遇到显存不足时，ByteDance / Transkun 会自动缩短推理分段（Transkun 同时启用 FP16），Aria-AMT 会自动降为 <code>bs=1</code> 并在支持 BF16 时启用 Int8；「自动」设备模式下仍不足则自动回退 CPU 完成任务。
+          </li>
+          <li>
+            <strong>全局严格串行队列：</strong>同一时间仅执行一条任务，避免多模型并发争抢显存。运行期间可直接点击其他模型或上传新音频新建下一条任务。
+          </li>
+          <li>
+            <strong>排队管理与删除策略：</strong>在「任务管理 → 排队运行中」可拖动调整等待任务顺序；点击「停止」将自动退回「配置中」（若停止正在运行的任务，下一条将自动接替启动）。删除条目需双次确认，可选择仅删记录或同时删除磁盘输出目录。
+          </li>
+        </ul>
+
+        <h3>四、数据目录与常见问题排查</h3>
+        <ul>
+          <li>
+            <strong>挂载目录：</strong>权重存放于 <code>data/models</code>、上传音频位于
+            <code>data/uploads</code>、任务产物位于 <code>data/outputs</code>（均已忽略出 Git）。如需更换磁盘，请修改项目根目录
+            <code>.env</code> 中的 <code>HOST_OUTPUT_ROOT</code> / <code>HOST_MODELS_ROOT</code> 并重启容器。
+          </li>
+          <li>
+            <strong>Docker 路径选择限制：</strong>容器 Web 模式下已禁用「打开系统资源管理器」按钮，请使用内置目录选择器浏览容器挂载路径；后续桌面端 Wails 版本将直接支持系统原生选择器。
+          </li>
+          <li>
+            <strong>MuScriptor 下载返回 HTTP 403：</strong>Small、Medium、Large 是三个独立的受限仓库，请确认已分别点击上方链接登录 Hugging Face 同意对应许可，且 Token 为有效只读权限。
+          </li>
+          <li>
+            <strong>产物导出：</strong>可在制作页「预览」或「任务管理 → 已完成」中点击「导出 ZIP」打包下载完整成果文件树。
+          </li>
+        </ul>
+      </div>
+    </NCard>
       </NSpace>
     </div>
   </div>
@@ -582,5 +710,58 @@ onBeforeUnmount(() => {
   height: 14px;
   border-radius: 50%;
   display: inline-block;
+}
+
+.smh-guide-content h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+  color: var(--smh-text);
+}
+
+.smh-guide-content h3:first-child {
+  margin-top: 0;
+}
+
+.smh-guide-content ol,
+.smh-guide-content ul {
+  margin: 4px 0 10px;
+  padding-left: 20px;
+  color: var(--smh-text-muted);
+  font-size: 13px;
+}
+
+.smh-guide-content li {
+  margin-bottom: 5px;
+}
+
+.smh-guide-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 8px 0 12px;
+}
+
+.smh-guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.smh-guide-table th,
+.smh-guide-table td {
+  padding: 7px 10px;
+  border: 1px solid var(--smh-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.smh-guide-table th {
+  background: var(--smh-surface-muted);
+  color: var(--smh-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.smh-guide-table td {
+  color: var(--smh-text-muted);
 }
 </style>
