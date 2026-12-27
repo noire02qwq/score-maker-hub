@@ -31,19 +31,26 @@
 ### 常用测试命令
 
 ```powershell
-# Go 后端（当前 30 条用例）
+# Go 后端（当前 34 条用例，含 Goose MySQL/SQLite 迁移与 SQLite 全量 CRUD）
 Set-Location backend; go test -v ./...
 
-# Vue/TS 前端（Vitest，当前 5 文件 / 18 条用例）
+# Wails 桌面端与安装引导器（当前 4 + 6 条用例）
+Set-Location desktop; go test -v ./...
+Set-Location installer\bootstrapper; go test -v ./...
+
+# Vue/TS 前端（Vitest，当前 6 文件 / 21 条用例，含 i18n 键集完整性校验）
 Set-Location frontend; pnpm test
 Set-Location frontend; pnpm run build   # vue-tsc --noEmit && vite build
 
-# Python 通用模块（宿主机当前 26 条，含 mido 用例在容器 venv 执行）
+# Python 通用模块（含 SMH_VENVS_DIR 桌面解析单测）
 python -m unittest discover -s runtimes/common -p "test_*.py" -v
 
 # Python 容器隔离 venv 内验证全量 9 条 MusicXML 与踏板回归测试
 docker exec score-maker-hub-runtime-band-1 python -m unittest discover -s /app/runtimes/common -p "test_midi_to_musicxml.py" -v
 docker exec score-maker-hub-runtime-piano-1 /opt/venvs/bytedance/bin/python -m unittest discover -s /app/runtimes/common -p "test_midi_to_musicxml.py" -v
+
+# macOS/Linux Shell 脚本语法检查（需 Git Bash / bash）
+bash -n scripts/services.sh scripts/lib/*.sh scripts/package/*.sh installer/linux/*.sh installer/linux/scripts/*.sh installer/macos/scripts/postinstall
 ```
 
 > **提示**：Windows 宿主机若偶发 `vue-tsc` 内存不足，可在 Docker `frontend` 容器内执行生产构建验证（`node:22-alpine` 会完整运行 `vue-tsc --noEmit && vite build`）。
@@ -63,14 +70,17 @@ docker exec score-maker-hub-runtime-piano-1 /opt/venvs/bytedance/bin/python -m u
 ## 5. 本地一键开发模式（无需启动 MySQL 容器）
 
 ```powershell
-# 一键准备依赖
+# Windows PowerShell
 powershell -File scripts\services.ps1 deps
-
-# 启动 Mock 本地开发模式（后端内存存储 + Vite 热更新 5175）
 powershell -File scripts\services.ps1 up -Mode local -Mock
-
-# 停止本地进程
 powershell -File scripts\services.ps1 down
+```
+
+```bash
+# macOS / Linux Bash
+./scripts/services.sh deps
+./scripts/services.sh up --mode local --mock
+./scripts/services.sh down
 ```
 
 ## 6. Git 分支策略
@@ -80,7 +90,8 @@ powershell -File scripts\services.ps1 down
 - `feat/<phase>` / `fix/<issue>`：每个开发阶段从 `dev` 拉出新分支，验证通过并经用户验收后再合回 `dev`。
 - **实时推送**：每次原子提交完成后立即执行 `git push` 推送至 `origin`。
 
-## 7. 下期 Wails 全依赖打包演进
+## 7. Wails v2 桌面端开发与本地打包
 
-- `backend/pkg/data` 通过 `TaskRepo` / `SettingRepo` 抽象存储层：Docker 版使用 MySQL 8.0，下期 Wails 单机安装包切换纯 Go SQLite 驱动，业务与前端零改动。
-- `frontend/src/api/client.ts` 已预留 `window.go.main.App.GetApiBase()` 与 `SelectDirectory()` 注入优先级，下期无缝内嵌至 Wails WebView。
+- `backend/pkg/data` 已实现 `MySQLStore` 与纯 Go 零 CGO `SQLiteStore`（`modernc.org/sqlite` + WAL），统一由 `pressly/goose` v3 嵌入式迁移托管。
+- `desktop/` 封装 Wails v2 桌面壳、进程内 Kratos 后端、受管 Python 子进程与原生绑定（`GetApiBase` / `SelectDirectory` / `OpenInFileManager` / `GetDesktopInfo` / `RunDiagnostics` / `RunRepair`）。
+- 打包脚本双端同步：`scripts/package/build-{desktop,installer}.{ps1,sh}`，产物输出至 `dist/installer/`。

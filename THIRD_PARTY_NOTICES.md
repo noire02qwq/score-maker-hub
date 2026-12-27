@@ -29,6 +29,10 @@
 | 组件 | 上游仓库 | 许可 |
 | --- | --- | --- |
 | **Go Kratos v2** | [go-kratos/kratos](https://github.com/go-kratos/kratos) | MIT |
+| **pressly/goose v3** | [pressly/goose](https://github.com/pressly/goose) | MIT |
+| **modernc.org/sqlite** | [modernc.org/sqlite](https://gitlab.com/cznic/sqlite) | BSD-3-Clause |
+| **Wails v2** | [wailsapp/wails](https://github.com/wailsapp/wails) | MIT |
+| **vue-i18n** | [intlify/vue-i18n](https://github.com/intlify/vue-i18n) | MIT |
 | **uv** | [astral-sh/uv](https://github.com/astral-sh/uv) | Apache-2.0 OR MIT |
 | **FastAPI / Uvicorn** | [fastapi/fastapi](https://github.com/fastapi/fastapi) | MIT / BSD-3-Clause |
 | **MySQL 8.0** | [mysql/mysql-server](https://github.com/mysql/mysql-server) | GPL-2.0（独立数据库容器运行） |

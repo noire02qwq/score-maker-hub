@@ -6,6 +6,8 @@
 
 ## 目录与隔离虚拟环境
 
+> 独立桌面模式下，`runner.py` 会优先读取 `SMH_VENVS_DIR` 解析 `<DataRoot>/runtime-env/venvs/<venv>`，未设置时回退到容器 `/opt/venvs/` 或本地 `.venv`。
+
 ```text
 runtimes/piano/
 ├── Dockerfile                    # python:3.11-slim + uv + 3 个隔离 venv（构建期校验 torch.version.cuda）
