@@ -109,6 +109,7 @@ export interface ModelSpec {
   category: 'piano' | 'band'
   runtime: 'band' | 'piano'
   description: string
+  description_key?: string
   repo_url: string
   license: string
   weights_license: string
@@ -117,9 +118,11 @@ export interface ModelSpec {
   requires_cuda: boolean
   musicxml_mode?: 'native' | 'adapted'
   musicxml_label?: string
+  musicxml_label_key?: string
   outputs: string[]
   available: boolean
   disabled_reason?: string
+  disabled_reason_key?: string
   disabled_action?: string
 }
 
@@ -157,6 +160,7 @@ export interface CapabilitiesResponse {
 
 export interface SettingsResponse {
   theme: string
+  locale?: string
   hf_token_configured: boolean
   hf_token_masked: string
   hf_endpoint: string
@@ -168,6 +172,7 @@ export interface SettingsResponse {
 
 export interface UpdateSettingsPayload {
   theme?: string
+  locale?: string
   hf_token?: string
   clear_hf_token?: boolean
   hf_endpoint?: string

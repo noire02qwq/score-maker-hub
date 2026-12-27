@@ -2,8 +2,11 @@
 import { FolderOpenOutline } from '@vicons/ionicons5'
 import { NButton, NIcon, NInput } from 'naive-ui'
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { selectNativeDirectory } from '../../api/client'
 import DirectoryPickerModal from './DirectoryPickerModal.vue'
+
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -52,7 +55,7 @@ function handleModalSelect(path: string) {
     />
     <NButton secondary type="primary" :disabled="disabled" @click="handleBrowse">
       <template #icon><NIcon><FolderOpenOutline /></NIcon></template>
-      浏览目录
+      {{ t('dirPicker.browse') }}
     </NButton>
     <DirectoryPickerModal
       v-model:show="modalOpen"

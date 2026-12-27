@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { NSpace, NTag } from 'naive-ui'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { BeatGrid, TaskLiveNote } from '../../api/client'
 import { useThemeStore } from '../../stores/theme'
+
+const { t, locale } = useI18n()
 
 const props = defineProps<{
   notes: TaskLiveNote[]
@@ -86,7 +89,7 @@ function draw() {
     ctx.font = '14px "LXGW WenKai", sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('等待实时音符事件流入…', W / 2, H / 2)
+    ctx.fillText(t('live.waiting'), W / 2, H / 2)
     return
   }
 
@@ -103,7 +106,7 @@ function draw() {
   }
 }
 
-watch([() => props.notes, () => themeStore.isDark], draw, { deep: true })
+watch([() => props.notes, () => themeStore.isDark, locale], draw, { deep: true })
 
 onMounted(() => {
   draw()
@@ -123,8 +126,8 @@ onBeforeUnmount(() => {
   <div class="smh-live-roll">
     <NSpace justify="space-between" align="center" class="smh-live-header" wrap>
       <NSpace :size="8" align="center">
-        <span style="font-weight: 700; font-size: 13px">实时音符块轨</span>
-        <NTag size="tiny" :bordered="false" class="smh-mono">{{ notes.length }} notes</NTag>
+        <span style="font-weight: 700; font-size: 13px">{{ t('live.title') }}</span>
+        <NTag size="tiny" :bordered="false" class="smh-mono">{{ t('live.notesCount', { count: notes.length }) }}</NTag>
         <NTag v-if="beatGrid?.bpm" size="tiny" type="info" class="smh-mono">
           BPM {{ beatGrid.bpm }} · {{ beatGrid.beats_per_bar || 4 }}/4
         </NTag>

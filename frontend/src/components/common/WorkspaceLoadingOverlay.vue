@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import { NSpin } from 'naive-ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import loadingAnimationGif from '../../assets/loading-animation.gif'
 
-const props = withDefaults(
-  defineProps<{
-    show: boolean
-    text?: string
-  }>(),
-  {
-    text: '正在加载工作区...',
-  },
-)
+const { t } = useI18n()
 
-const chars = computed(() => Array.from(props.text || '正在加载工作区...'))
+const props = defineProps<{
+  show: boolean
+  text?: string
+}>()
+
+const displayText = computed(() => props.text || t('studio.overlayLoading'))
+const chars = computed(() => Array.from(displayText.value))
 const visibleCount = ref(0)
 
 let timer: number | null = null
@@ -73,8 +72,8 @@ onBeforeUnmount(() => {
   <Transition name="smh-overlay-fade">
     <div v-if="show" class="smh-loading-overlay" role="status" aria-live="polite">
       <div class="smh-loading-card">
-        <img :src="loadingAnimationGif" alt="正在加载" class="smh-loading-gif" />
-        <div class="smh-loading-text-row" :aria-label="text">
+        <img :src="loadingAnimationGif" :alt="t('common.loading')" class="smh-loading-gif" />
+        <div class="smh-loading-text-row" :aria-label="displayText">
           <span class="smh-loading-text">
             <span
               v-for="(ch, idx) in chars"

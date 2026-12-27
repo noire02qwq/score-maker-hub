@@ -13,8 +13,11 @@ import {
   NTag,
 } from 'naive-ui'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useThemeStore } from '../../stores/theme'
 import { midiToFreq, midiToNoteName } from './previewUtils'
+
+const { t } = useI18n()
 
 interface RollNote {
   midi: number
@@ -316,7 +319,7 @@ async function loadMidi() {
     )
     draw()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '解析 MIDI 失败'
+    error.value = e instanceof Error ? e.message : t('preview.midiParseFailed')
   } finally {
     loading.value = false
   }
@@ -350,11 +353,11 @@ onBeforeUnmount(() => {
           <template #icon>
             <NIcon><PauseOutline v-if="playing" /><PlayOutline v-else /></NIcon>
           </template>
-          {{ playing ? '暂停' : '播放 MIDI' }}
+          {{ playing ? t('preview.midiPause') : t('preview.midiPlay') }}
         </NButton>
         <NButton size="small" secondary :disabled="currentTime === 0 && !playing" @click="stopPlayback">
           <template #icon><NIcon><StopOutline /></NIcon></template>
-          停止
+          {{ t('preview.midiStop') }}
         </NButton>
         <NSelect v-model:value="speed" :options="speedOptions" size="small" style="width: 84px" />
         <span class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted)">
@@ -394,7 +397,7 @@ onBeforeUnmount(() => {
     </NSpin>
 
     <NSpace v-if="tracks.length > 0" :size="12" wrap align="center" style="flex: 0 0 auto">
-      <span style="font-size: 12px; color: var(--smh-text-muted)">分轨开关（点击卷帘音符可单音试听）：</span>
+      <span style="font-size: 12px; color: var(--smh-text-muted)">{{ t('preview.midiTracksLabel') }}</span>
       <NCheckbox
         v-for="tr in tracks"
         :key="tr.index"

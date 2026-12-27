@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { DownloadOutline, OpenOutline } from '@vicons/ionicons5'
 import { NButton, NIcon, NSpace } from 'naive-ui'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 defineProps<{
   url: string
@@ -16,15 +19,15 @@ defineProps<{
       <NSpace :size="8">
         <NButton tag="a" :href="url" target="_blank" size="small" secondary>
           <template #icon><NIcon><OpenOutline /></NIcon></template>
-          新标签打开
+          {{ t('preview.openNewTab') }}
         </NButton>
         <NButton tag="a" :href="downloadUrl" size="small" type="primary" secondary>
           <template #icon><NIcon><DownloadOutline /></NIcon></template>
-          下载 PDF
+          {{ t('preview.downloadPdf') }}
         </NButton>
       </NSpace>
     </NSpace>
-    <iframe :src="url" class="smh-pdf-frame" title="PDF 乐谱预览" />
+    <iframe :src="url" class="smh-pdf-frame" :title="t('preview.pdfFrameTitle')" />
   </div>
 </template>
 

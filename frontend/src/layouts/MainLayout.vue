@@ -19,6 +19,7 @@ import {
   type MenuOption,
 } from 'naive-ui'
 import { computed, h, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchHealth, type HealthResponse } from '../api/client'
 import { useSettingsStore } from '../stores/settings'
@@ -26,6 +27,7 @@ import { useThemeStore } from '../stores/theme'
 
 const COLLAPSE_KEY = 'smh-sider-collapsed'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const loadingBar = useLoadingBar()
@@ -56,16 +58,18 @@ function renderIcon(icon: Component) {
   return () => h(NIcon, null, { default: () => h(icon) })
 }
 
-const menuOptions: MenuOption[] = [
-  { label: '主页', key: 'dashboard', icon: renderIcon(HomeOutline) },
-  { label: '制作', key: 'studio', icon: renderIcon(MusicalNotesOutline) },
-  { label: '管理', key: 'manage', icon: renderIcon(ListOutline) },
-  { label: '设置', key: 'settings', icon: renderIcon(SettingsOutline) },
-]
+const menuOptions = computed<MenuOption[]>(() => [
+  { label: t('nav.dashboard'), key: 'dashboard', icon: renderIcon(HomeOutline) },
+  { label: t('nav.studio'), key: 'studio', icon: renderIcon(MusicalNotesOutline) },
+  { label: t('nav.manage'), key: 'manage', icon: renderIcon(ListOutline) },
+  { label: t('nav.settings'), key: 'settings', icon: renderIcon(SettingsOutline) },
+])
 
 const activeKey = computed(() => String(route.name || 'dashboard'))
 const backendStatusText = computed(() =>
-  backendOnline.value ? `后端在线 · ${health.value?.storage.mode || 'mysql'}` : '后端未连接',
+  backendOnline.value
+    ? t('nav.backendOnline', { mode: health.value?.storage.mode || 'mysql' })
+    : t('nav.backendOffline'),
 )
 const themeShortLabel = computed(() =>
   themeStore.resolved === 'yamaha-montage' ? 'Montage M8x' : 'Nord Stage 4',
@@ -134,7 +138,7 @@ onMounted(() => {
         </div>
 
         <!-- 主题状态 + 切换 -->
-        <div v-if="!collapsed" class="smh-sider-theme-row" :title="`当前主题：${themeShortLabel}`">
+        <div v-if="!collapsed" class="smh-sider-theme-row" :title="t('nav.currentTheme', { label: themeShortLabel })">
           <span class="smh-status-text">{{ themeShortLabel }}</span>
           <div class="smh-sider-icon-actions">
             <NButton
@@ -142,8 +146,8 @@ onMounted(() => {
               circle
               size="small"
               class="smh-sider-icon-btn"
-              :title="themeStore.isDark ? '切换至 Nord Stage 4（浅色）' : '切换至 Yamaha Montage M8x（深色）'"
-              aria-label="切换明暗主题"
+              :title="themeStore.isDark ? t('nav.switchToLight') : t('nav.switchToDark')"
+              :aria-label="t('nav.toggleThemeAria')"
               @click="handleQuickThemeToggle"
             >
               <template #icon>
@@ -158,8 +162,8 @@ onMounted(() => {
               circle
               size="small"
               class="smh-sider-icon-btn"
-              title="收起导航"
-              aria-label="收起侧边栏"
+              :title="t('nav.collapseNav')"
+              :aria-label="t('nav.collapseAria')"
               @click="toggleCollapse"
             >
               <template #icon>
@@ -176,8 +180,8 @@ onMounted(() => {
             circle
             size="small"
             class="smh-sider-icon-btn"
-            :title="`当前：${themeShortLabel}（点击切换）`"
-            aria-label="切换明暗主题"
+            :title="t('nav.currentThemeShort', { label: themeShortLabel })"
+            :aria-label="t('nav.toggleThemeAria')"
             @click="handleQuickThemeToggle"
           >
             <template #icon>
@@ -192,8 +196,8 @@ onMounted(() => {
             circle
             size="small"
             class="smh-sider-icon-btn"
-            title="展开导航"
-            aria-label="展开侧边栏"
+            :title="t('nav.expandNav')"
+            :aria-label="t('nav.expandAria')"
             @click="toggleCollapse"
           >
             <template #icon>

@@ -24,24 +24,27 @@ const (
 )
 
 type ModelSpec struct {
-	ID              ModelID        `json:"id"`
-	DisplayName     string         `json:"display_name"`
-	Category        string         `json:"category"` // piano | band
-	Runtime         RuntimeTarget  `json:"runtime"`
-	Description     string         `json:"description"`
-	RepoURL         string         `json:"repo_url"`
-	License         string         `json:"license"`
-	WeightsLicense  string         `json:"weights_license"`
-	AcceptedExts    []string       `json:"accepted_exts"`
-	RequiresHFToken bool           `json:"requires_hf_token"`
-	RequiresCUDA    bool           `json:"requires_cuda"`
-	MusicXMLMode    string         `json:"musicxml_mode"`  // native | adapted
-	MusicXMLLabel   string         `json:"musicxml_label"` // 自带xml | 适配转xml
-	DefaultConfig   map[string]any `json:"default_config"`
-	Outputs         []string       `json:"outputs"`
-	Available       bool           `json:"available"`
-	DisabledReason  string         `json:"disabled_reason,omitempty"`
-	DisabledAction  string         `json:"disabled_action,omitempty"` // settings_hf | settings_cuda | ""
+	ID                ModelID        `json:"id"`
+	DisplayName       string         `json:"display_name"`
+	Category          string         `json:"category"` // piano | band
+	Runtime           RuntimeTarget  `json:"runtime"`
+	Description       string         `json:"description"`
+	DescriptionKey    string         `json:"description_key,omitempty"`
+	RepoURL           string         `json:"repo_url"`
+	License           string         `json:"license"`
+	WeightsLicense    string         `json:"weights_license"`
+	AcceptedExts      []string       `json:"accepted_exts"`
+	RequiresHFToken   bool           `json:"requires_hf_token"`
+	RequiresCUDA      bool           `json:"requires_cuda"`
+	MusicXMLMode      string         `json:"musicxml_mode"`      // native | adapted
+	MusicXMLLabel     string         `json:"musicxml_label"`     // 自带xml | 适配转xml
+	MusicXMLLabelKey  string         `json:"musicxml_label_key,omitempty"`
+	DefaultConfig     map[string]any `json:"default_config"`
+	Outputs           []string       `json:"outputs"`
+	Available         bool           `json:"available"`
+	DisabledReason    string         `json:"disabled_reason,omitempty"`
+	DisabledReasonKey string         `json:"disabled_reason_key,omitempty"`
+	DisabledAction    string         `json:"disabled_action,omitempty"` // settings_hf | settings_cuda | ""
 }
 
 func ModelRegistry() []ModelSpec {
@@ -52,15 +55,17 @@ func ModelRegistry() []ModelSpec {
 			DisplayName:     "DuET",
 			Category:        "piano",
 			Runtime:         RuntimePiano,
-			Description:     "Note–Frame 双编码钢琴演奏转可读五线谱模型，支持直接输入 MIDI 或经 Transkun v2 转写音频。",
-			RepoURL:         "https://github.com/wei-zeng98/DuET",
-			License:         "MIT",
-			WeightsLicense:  "CC BY-NC 4.0（非商用）",
-			AcceptedExts:    append(append([]string{}, audioExts...), ".mid", ".midi"),
-			RequiresHFToken: false,
-			RequiresCUDA:    false,
-			MusicXMLMode:    "native",
-			MusicXMLLabel:   "自带xml",
+			Description:      "Note–Frame 双编码钢琴演奏转可读五线谱模型，支持直接输入 MIDI 或经 Transkun v2 转写音频。",
+			DescriptionKey:   "models.duet.description",
+			RepoURL:          "https://github.com/wei-zeng98/DuET",
+			License:          "MIT",
+			WeightsLicense:   "CC BY-NC 4.0（非商用）",
+			AcceptedExts:     append(append([]string{}, audioExts...), ".mid", ".midi"),
+			RequiresHFToken:  false,
+			RequiresCUDA:     false,
+			MusicXMLMode:     "native",
+			MusicXMLLabel:    "自带xml",
+			MusicXMLLabelKey: "models.xmlBadge.native",
 			DefaultConfig: map[string]any{
 				"device":        "auto",
 				"input_type":    "auto",
@@ -78,15 +83,17 @@ func ModelRegistry() []ModelSpec {
 			DisplayName:     "MuScriptor",
 			Category:        "band",
 			Runtime:         RuntimeBand,
-			Description:     "Kyutai × Mirelo 多乐器全曲实时扒谱模型，支持乐器约束、流式音符块轨与 --format sheets 乐谱渲染。",
-			RepoURL:         "https://github.com/muscriptor/muscriptor",
-			License:         "MIT",
-			WeightsLicense:  "CC BY-NC 4.0（非商用，Gated）",
-			AcceptedExts:    audioExts,
-			RequiresHFToken: true,
-			RequiresCUDA:    false, // small 可 CPU；large 单独在选项层校验 CUDA
-			MusicXMLMode:    "native",
-			MusicXMLLabel:   "自带xml",
+			Description:      "Kyutai × Mirelo 多乐器全曲实时扒谱模型，支持乐器约束、流式音符块轨与 --format sheets 乐谱渲染。",
+			DescriptionKey:   "models.muscriptor.description",
+			RepoURL:          "https://github.com/muscriptor/muscriptor",
+			License:          "MIT",
+			WeightsLicense:   "CC BY-NC 4.0（非商用，Gated）",
+			AcceptedExts:     audioExts,
+			RequiresHFToken:  true,
+			RequiresCUDA:     false, // small 可 CPU；large 单独在选项层校验 CUDA
+			MusicXMLMode:     "native",
+			MusicXMLLabel:    "自带xml",
+			MusicXMLLabelKey: "models.xmlBadge.native",
 			DefaultConfig: map[string]any{
 				"model_size":   "small",
 				"device":       "auto",
@@ -101,15 +108,17 @@ func ModelRegistry() []ModelSpec {
 			DisplayName:     "Transkun",
 			Category:        "piano",
 			Runtime:         RuntimePiano,
-			Description:     "Transformer + Neural Semi-CRF 高精度钢琴音频转 MIDI 模型（V2 No Pedal Ext），自动转写 MusicXML。",
-			RepoURL:         "https://github.com/Yujia-Yan/Transkun",
-			License:         "MIT",
-			WeightsLicense:  "MIT（随包内置/公开）",
-			AcceptedExts:    audioExts,
-			RequiresHFToken: false,
-			RequiresCUDA:    false,
-			MusicXMLMode:    "adapted",
-			MusicXMLLabel:   "适配转xml",
+			Description:      "Transformer + Neural Semi-CRF 高精度钢琴音频转 MIDI 模型（V2 No Pedal Ext），自动转写 MusicXML。",
+			DescriptionKey:   "models.transkun.description",
+			RepoURL:          "https://github.com/Yujia-Yan/Transkun",
+			License:          "MIT",
+			WeightsLicense:   "MIT（随包内置/公开）",
+			AcceptedExts:     audioExts,
+			RequiresHFToken:  false,
+			RequiresCUDA:     false,
+			MusicXMLMode:     "adapted",
+			MusicXMLLabel:    "适配转xml",
+			MusicXMLLabelKey: "models.xmlBadge.adapted",
 			DefaultConfig: map[string]any{
 				"device":           "auto",
 				"segment_size":     20,
@@ -122,15 +131,17 @@ func ModelRegistry() []ModelSpec {
 			DisplayName:     "ByteDance Piano",
 			Category:        "piano",
 			Runtime:         RuntimePiano,
-			Description:     "高分辨率钢琴音符与延音踏板（CC64）CRNN 转录模型，隔离运行于 numpy<2.0 环境，自动转写 MusicXML。",
-			RepoURL:         "https://github.com/bytedance/piano_transcription",
-			License:         "Apache-2.0",
-			WeightsLicense:  "CC BY 4.0（Zenodo 公开）",
-			AcceptedExts:    audioExts,
-			RequiresHFToken: false,
-			RequiresCUDA:    false,
-			MusicXMLMode:    "adapted",
-			MusicXMLLabel:   "适配转xml",
+			Description:      "高分辨率钢琴音符与延音踏板（CC64）CRNN 转录模型，隔离运行于 numpy<2.0 环境，自动转写 MusicXML。",
+			DescriptionKey:   "models.bytedance.description",
+			RepoURL:          "https://github.com/bytedance/piano_transcription",
+			License:          "Apache-2.0",
+			WeightsLicense:   "CC BY 4.0（Zenodo 公开）",
+			AcceptedExts:     audioExts,
+			RequiresHFToken:  false,
+			RequiresCUDA:     false,
+			MusicXMLMode:     "adapted",
+			MusicXMLLabel:    "适配转xml",
+			MusicXMLLabelKey: "models.xmlBadge.adapted",
 			DefaultConfig: map[string]any{
 				"device":                 "auto",
 				"onset_threshold":        0.3,
@@ -146,15 +157,17 @@ func ModelRegistry() []ModelSpec {
 			DisplayName:     "Aria-AMT",
 			Category:        "piano",
 			Runtime:         RuntimePiano,
-			Description:     "EleutherAI 推出的 Whisper 式 Seq2Seq 鲁棒钢琴转录模型，抗噪能力强（刚需 CUDA），自动转写 MusicXML。",
-			RepoURL:         "https://github.com/EleutherAI/aria-amt",
-			License:         "Apache-2.0",
-			WeightsLicense:  "见上游 loubb/aria-midi 许可说明",
-			AcceptedExts:    audioExts,
-			RequiresHFToken: false,
-			RequiresCUDA:    true,
-			MusicXMLMode:    "adapted",
-			MusicXMLLabel:   "适配转xml",
+			Description:      "EleutherAI 推出的 Whisper 式 Seq2Seq 鲁棒钢琴转录模型，抗噪能力强（刚需 CUDA），自动转写 MusicXML。",
+			DescriptionKey:   "models.aria_amt.description",
+			RepoURL:          "https://github.com/EleutherAI/aria-amt",
+			License:          "Apache-2.0",
+			WeightsLicense:   "见上游 loubb/aria-midi 许可说明",
+			AcceptedExts:     audioExts,
+			RequiresHFToken:  false,
+			RequiresCUDA:     true,
+			MusicXMLMode:     "adapted",
+			MusicXMLLabel:    "适配转xml",
+			MusicXMLLabelKey: "models.xmlBadge.adapted",
 			DefaultConfig: map[string]any{
 				"device":     "cuda",
 				"variant":    "medium-double",
@@ -173,16 +186,19 @@ func EvaluateModelAvailability(cudaAvailable, hfTokenConfigured bool) []ModelSpe
 		s := &specs[i]
 		s.Available = true
 		s.DisabledReason = ""
+		s.DisabledReasonKey = ""
 		s.DisabledAction = ""
 		if s.RequiresHFToken && !hfTokenConfigured {
 			s.Available = false
 			s.DisabledReason = "未配置 Hugging Face Token，请在设置页配置并同意模型许可"
+			s.DisabledReasonKey = "models.disabled.hfToken"
 			s.DisabledAction = "settings_hf"
 			continue
 		}
 		if s.RequiresCUDA && !cudaAvailable {
 			s.Available = false
 			s.DisabledReason = "未检测到可用的本机 CUDA / PyTorch GPU 环境"
+			s.DisabledReasonKey = "models.disabled.cuda"
 			s.DisabledAction = "settings_cuda"
 		}
 	}

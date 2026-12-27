@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { NForm, NFormItem, NInputNumber, NRadioButton, NRadioGroup, NSlider } from 'naive-ui'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import FormLabelTip from '../common/FormLabelTip.vue'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   config: Record<string, unknown>
@@ -24,41 +27,41 @@ const device = computed(() => String(props.config.device || 'auto'))
   <NForm label-placement="left" :label-width="160" :disabled="disabled">
     <NFormItem>
       <template #label>
-        <FormLabelTip label="计算设备" tip="自动模式下优先使用 CUDA GPU，否则回退 CPU。" />
+        <FormLabelTip :label="t('forms.common.device')" :tip="t('forms.common.deviceTip')" />
       </template>
       <NRadioGroup :value="device" @update:value="(v) => patch('device', v)">
-        <NRadioButton value="auto">自动</NRadioButton>
-        <NRadioButton value="cpu">CPU</NRadioButton>
-        <NRadioButton value="gpu" :disabled="!cudaAvailable">GPU</NRadioButton>
+        <NRadioButton value="auto">{{ t('common.auto') }}</NRadioButton>
+        <NRadioButton value="cpu">{{ t('common.cpu') }}</NRadioButton>
+        <NRadioButton value="gpu" :disabled="!cudaAvailable">{{ t('common.gpu') }}</NRadioButton>
       </NRadioGroup>
     </NFormItem>
     <NFormItem>
       <template #label>
-        <FormLabelTip label="音头阈值 (Onset)" tip="判定一个新音符起音（按键）的置信度门槛（默认 0.3）。调高可减少杂音误检，调低可减少漏音。" />
+        <FormLabelTip :label="t('forms.bytedance.onsetThreshold')" :tip="t('forms.bytedance.onsetThresholdTip')" />
       </template>
       <NSlider :value="Number(config.onset_threshold ?? 0.3)" :min="0.05" :max="0.9" :step="0.05" @update:value="(v) => patch('onset_threshold', v)" />
     </NFormItem>
     <NFormItem>
       <template #label>
-        <FormLabelTip label="音尾阈值 (Offset)" tip="判定音符释放结束的置信度门槛（默认 0.3）。" />
+        <FormLabelTip :label="t('forms.bytedance.offsetThreshold')" :tip="t('forms.bytedance.offsetThresholdTip')" />
       </template>
       <NSlider :value="Number(config.offset_threshold ?? 0.3)" :min="0.05" :max="0.9" :step="0.05" @update:value="(v) => patch('offset_threshold', v)" />
     </NFormItem>
     <NFormItem>
       <template #label>
-        <FormLabelTip label="帧激活阈值 (Frame)" tip="判定音符在每帧持续存在的门槛（默认 0.1）。" />
+        <FormLabelTip :label="t('forms.bytedance.frameThreshold')" :tip="t('forms.bytedance.frameThresholdTip')" />
       </template>
       <NSlider :value="Number(config.frame_threshold ?? 0.1)" :min="0.05" :max="0.8" :step="0.05" @update:value="(v) => patch('frame_threshold', v)" />
     </NFormItem>
     <NFormItem>
       <template #label>
-        <FormLabelTip label="踏板阈值 (Pedal)" tip="判定延音踏板（CC64）抬起的阈值（默认 0.2）。调低会让踏板更灵敏。" />
+        <FormLabelTip :label="t('forms.bytedance.pedalThreshold')" :tip="t('forms.bytedance.pedalThresholdTip')" />
       </template>
       <NSlider :value="Number(config.pedal_offset_threshold ?? 0.2)" :min="0.05" :max="0.9" :step="0.05" @update:value="(v) => patch('pedal_offset_threshold', v)" />
     </NFormItem>
     <NFormItem>
       <template #label>
-        <FormLabelTip label="分段长度 (秒)" tip="推理时的音频切片长度（默认 10 秒）。显存紧张时可调小。" />
+        <FormLabelTip :label="t('forms.bytedance.segmentSeconds')" :tip="t('forms.bytedance.segmentSecondsTip')" />
       </template>
       <NInputNumber :value="Number(config.segment_seconds ?? 10)" :min="5" :max="30" @update:value="(v) => patch('segment_seconds', v)" />
     </NFormItem>

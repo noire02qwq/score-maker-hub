@@ -25,11 +25,14 @@ import {
   useMessage,
 } from 'naive-ui'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { artifactZipUrl, type Task, type TaskTab } from '../api/client'
 import AppPageHeader, { type HeaderTabItem } from '../components/layout/AppPageHeader.vue'
 import { useTasksStore } from '../stores/tasks'
 
+const { t: tr, locale } = useI18n()
+const isZh = computed(() => locale.value === 'zh-CN')
 const route = useRoute()
 const router = useRouter()
 const message = useMessage()
@@ -55,25 +58,25 @@ function normalizeTab(raw: unknown): TaskTab {
 const statusMeta = (status: Task['status']) => {
   switch (status) {
     case 'running':
-      return { label: '运行中', type: 'info' as const }
+      return { label: tr('status.running'), type: 'info' as const }
     case 'queued':
-      return { label: '排队中', type: 'warning' as const }
+      return { label: tr('status.queued'), type: 'warning' as const }
     case 'completed':
-      return { label: '已完成', type: 'success' as const }
+      return { label: tr('status.completed'), type: 'success' as const }
     case 'failed':
-      return { label: '失败', type: 'error' as const }
+      return { label: tr('status.failed'), type: 'error' as const }
     default:
-      return { label: '配置中', type: 'default' as const }
+      return { label: tr('status.draft'), type: 'default' as const }
   }
 }
 
 const queuedTasks = computed(() => tasksStore.tasks.filter((t) => t.status === 'queued'))
 
 const manageTabs = computed<HeaderTabItem[]>(() => [
-  { key: 'all', label: '全部', badge: tasksStore.counts.all },
-  { key: 'draft', label: '配置中', badge: tasksStore.counts.draft },
-  { key: 'queue', label: '排队运行中', badge: tasksStore.counts.queue },
-  { key: 'completed', label: '已完成', badge: tasksStore.counts.completed },
+  { key: 'all', label: tr('manage.tabAll'), badge: tasksStore.counts.all },
+  { key: 'draft', label: tr('manage.tabDraft'), badge: tasksStore.counts.draft },
+  { key: 'queue', label: tr('manage.tabQueue'), badge: tasksStore.counts.queue },
+  { key: 'completed', label: tr('manage.tabCompleted'), badge: tasksStore.counts.completed },
 ])
 
 function handleTabChange(val: string) {
@@ -86,9 +89,9 @@ function handleTabChange(val: string) {
 async function handleStart(task: Task) {
   try {
     await tasksStore.startTask(task.id)
-    message.success(`已加入串行队列：${task.name}`)
+    message.success(tr('manage.toastQueued', { name: task.name }))
   } catch (e) {
-    message.error(e instanceof Error ? e.message : '启动失败')
+    message.error(e instanceof Error ? e.message : tr('manage.toastStartFailed'))
   }
 }
 
@@ -97,11 +100,11 @@ async function handleStop(task: Task) {
     await tasksStore.stopTask(task.id)
     message.info(
       task.status === 'running'
-        ? `已停止「${task.name}」并退回配置中，队列下一条将自动运行`
-        : `已将「${task.name}」移出队列并退回配置中`,
+        ? tr('manage.toastStoppedRunning', { name: task.name })
+        : tr('manage.toastStoppedQueued', { name: task.name }),
     )
   } catch (e) {
-    message.error(e instanceof Error ? e.message : '停止失败')
+    message.error(e instanceof Error ? e.message : tr('manage.toastStopFailed'))
   }
 }
 
@@ -130,9 +133,13 @@ async function confirmFinalDelete() {
     await tasksStore.deleteTask(deleteTarget.value.id, deleteFiles.value)
     deleteStep2Open.value = false
     deleteTarget.value = null
-    message.success(deleteFiles.value ? `已删除记录与输出目录：${name}` : `已仅删除任务记录：${name}`)
+    message.success(
+      deleteFiles.value
+        ? tr('manage.toastDeletedBoth', { name })
+        : tr('manage.toastDeletedRecord', { name }),
+    )
   } catch (e) {
-    message.error(e instanceof Error ? e.message : '删除失败')
+    message.error(e instanceof Error ? e.message : tr('manage.toastDeleteFailed'))
   } finally {
     deleting.value = false
   }
@@ -168,9 +175,9 @@ async function onDrop(target: Task) {
   ids.splice(toIdx, 0, fromId)
   try {
     await tasksStore.reorderQueue(ids)
-    message.success('排队顺序已更新')
+    message.success(tr('manage.toastReordered'))
   } catch (e) {
-    message.error(e instanceof Error ? e.message : '排序失败')
+    message.error(e instanceof Error ? e.message : tr('manage.toastReorderFailed'))
   }
 }
 
@@ -184,7 +191,7 @@ async function moveQueued(task: Task, delta: number) {
   try {
     await tasksStore.reorderQueue(ids)
   } catch (e) {
-    message.error(e instanceof Error ? e.message : '排序失败')
+    message.error(e instanceof Error ? e.message : tr('manage.toastReorderFailed'))
   }
 }
 
@@ -211,7 +218,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="smh-page-shell">
     <AppPageHeader
-      title="任务管理"
+      :title="tr('manage.headerTitle')"
       :tabs="manageTabs"
       :active-tab="activeTab"
       @update:active-tab="handleTabChange"
@@ -219,7 +226,7 @@ onBeforeUnmount(() => {
       <template #right>
         <NButton size="small" class="smh-hdr-btn" @click="tasksStore.loadTasks(activeTab)">
           <template #icon><NIcon><RefreshOutline /></NIcon></template>
-          刷新
+          {{ tr('common.refresh') }}
         </NButton>
       </template>
     </AppPageHeader>
@@ -227,17 +234,15 @@ onBeforeUnmount(() => {
     <div class="smh-manage-body">
       <div
         v-if="activeTab === 'queue' && tasksStore.tasks.length > 0"
-        class="heti smh-prose"
+        :class="isZh ? 'heti smh-prose' : 'smh-prose'"
         style="flex: 0 0 auto; margin-bottom: 10px; font-size: 13px"
       >
-        <p style="margin: 0">
-          全局严格串行执行。运行中条目锁定置顶不可拖动；其余排队条目可拖动左侧把手调整顺序，点击「停止」将自动退回配置中（若停止正在运行的任务，下一条会自动启动）。
-        </p>
+        <p style="margin: 0">{{ tr('manage.queueHint') }}</p>
       </div>
 
       <div class="smh-task-scroll">
         <NSpin :show="tasksStore.loading && tasksStore.tasks.length === 0" class="smh-manage-spin">
-        <NEmpty v-if="!tasksStore.loading && tasksStore.tasks.length === 0" description="当前分组暂无任务" style="padding: 36px 0" />
+        <NEmpty v-if="!tasksStore.loading && tasksStore.tasks.length === 0" :description="tr('manage.empty')" style="padding: 36px 0" />
 
         <TransitionGroup v-else name="smh-list" tag="div" class="smh-task-list">
       <div
@@ -261,14 +266,14 @@ onBeforeUnmount(() => {
         "
       >
         <div class="smh-task-handle">
-          <NIcon v-if="task.status === 'running'" size="18" title="运行中已锁定置顶">
+          <NIcon v-if="task.status === 'running'" size="18" :title="tr('manage.lockedTopTitle')">
             <LockClosedOutline />
           </NIcon>
           <NIcon
             v-else-if="activeTab === 'queue' && task.status === 'queued'"
             size="20"
             class="smh-drag-icon"
-            title="拖动调整排队顺序"
+            :title="tr('manage.dragTitle')"
           >
             <ReorderThreeOutline />
           </NIcon>
@@ -289,7 +294,7 @@ onBeforeUnmount(() => {
             </span>
           </NSpace>
           <div class="smh-mono" style="font-size: 11px; color: var(--smh-text-muted); margin-top: 4px">
-            输出目录：{{ task.output_dir || '（未生成）' }}
+            {{ tr('manage.outputDirLabel', { dir: task.output_dir || tr('common.notGenerated') }) }}
           </div>
           <NProgress
             v-if="task.status === 'running'"
@@ -308,7 +313,7 @@ onBeforeUnmount(() => {
               quaternary
               :disabled="queuedTasks[0]?.id === task.id"
               @click="moveQueued(task, -1)"
-              title="上移"
+              :title="tr('manage.moveUp')"
             >
               <template #icon><NIcon><ArrowUpOutline /></NIcon></template>
             </NButton>
@@ -317,7 +322,7 @@ onBeforeUnmount(() => {
               quaternary
               :disabled="queuedTasks[queuedTasks.length - 1]?.id === task.id"
               @click="moveQueued(task, 1)"
-              title="下移"
+              :title="tr('manage.moveDown')"
             >
               <template #icon><NIcon><ArrowDownOutline /></NIcon></template>
             </NButton>
@@ -331,7 +336,7 @@ onBeforeUnmount(() => {
             @click="handleStart(task)"
           >
             <template #icon><NIcon><PlayOutline /></NIcon></template>
-            开始运行
+            {{ tr('common.startRun') }}
           </NButton>
 
           <NButton
@@ -342,7 +347,7 @@ onBeforeUnmount(() => {
             @click="handleStop(task)"
           >
             <template #icon><NIcon><StopOutline /></NIcon></template>
-            停止
+            {{ tr('common.stop') }}
           </NButton>
 
           <NButton
@@ -352,7 +357,7 @@ onBeforeUnmount(() => {
             type="primary"
             @click="router.push({ name: 'studio', query: { task: task.id, tab: 'preview' } })"
           >
-            去预览
+            {{ tr('manage.goPreview') }}
           </NButton>
 
           <NButton
@@ -364,7 +369,7 @@ onBeforeUnmount(() => {
             secondary
           >
             <template #icon><NIcon><ArchiveOutline /></NIcon></template>
-            导出 ZIP
+            {{ tr('manage.exportZip') }}
           </NButton>
 
           <NButton
@@ -375,7 +380,7 @@ onBeforeUnmount(() => {
             @click="openDeleteStep1(task)"
           >
             <template #icon><NIcon><TrashOutline /></NIcon></template>
-            删除
+            {{ tr('common.delete') }}
           </NButton>
         </NSpace>
       </div>
@@ -387,22 +392,22 @@ onBeforeUnmount(() => {
     <NModal
       v-model:show="deleteStep1Open"
       preset="card"
-      title="删除任务（第 1 步 / 共 2 步）"
+      :title="tr('manage.deleteStep1Title')"
       style="max-width: 480px"
     >
       <NSpace vertical :size="14">
-        <div class="heti smh-prose">
-          <p>请选择对任务「<strong>{{ deleteTarget?.name }}</strong>」的删除方式：</p>
+        <div :class="isZh ? 'heti smh-prose' : 'smh-prose'">
+          <p>{{ tr('manage.deleteStep1Prompt', { name: deleteTarget?.name || '' }) }}</p>
         </div>
         <NRadioGroup v-model:value="deleteFiles">
           <NSpace vertical :size="8">
-            <NRadio :value="false">仅删除任务记录（保留输出目录与产物文件）</NRadio>
-            <NRadio :value="true">同时删除任务记录与输出目录（物理删除磁盘产物）</NRadio>
+            <NRadio :value="false">{{ tr('manage.deleteRecordOnly') }}</NRadio>
+            <NRadio :value="true">{{ tr('manage.deleteWithFiles') }}</NRadio>
           </NSpace>
         </NRadioGroup>
         <NSpace justify="end" :size="8">
-          <NButton @click="deleteStep1Open = false">取消</NButton>
-          <NButton type="warning" @click="proceedDeleteStep2">下一步</NButton>
+          <NButton @click="deleteStep1Open = false">{{ tr('common.cancel') }}</NButton>
+          <NButton type="warning" @click="proceedDeleteStep2">{{ tr('common.next') }}</NButton>
         </NSpace>
       </NSpace>
     </NModal>
@@ -411,26 +416,26 @@ onBeforeUnmount(() => {
     <NModal
       v-model:show="deleteStep2Open"
       preset="card"
-      title="确认删除（第 2 步 / 共 2 步）"
+      :title="tr('manage.deleteStep2Title')"
       style="max-width: 500px"
     >
       <NSpace vertical :size="14">
         <NAlert :type="deleteFiles ? 'error' : 'warning'" :bordered="false">
           <template v-if="deleteFiles">
-            此操作将<strong>永久删除</strong>任务记录及对应磁盘输出目录，删除后无法恢复！
+            {{ tr('manage.deleteWarnWithFiles') }}
           </template>
           <template v-else>
-            此操作将删除任务记录，但保留磁盘中的输出目录与产物文件。
+            {{ tr('manage.deleteWarnRecordOnly') }}
           </template>
         </NAlert>
         <div class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted); word-break: break-all">
-          任务名称：{{ deleteTarget?.name }}<br />
-          输出目录：{{ deleteTarget?.output_dir || '（无）' }}<br />
-          删除策略：{{ deleteFiles ? '记录 + 输出目录' : '仅记录' }}
+          {{ tr('manage.deleteMetaName', { name: deleteTarget?.name || '' }) }}<br />
+          {{ tr('manage.deleteMetaDir', { dir: deleteTarget?.output_dir || tr('common.noValue') }) }}<br />
+          {{ tr('manage.deleteMetaStrategy', { strategy: deleteFiles ? tr('manage.deleteStrategyBoth') : tr('manage.deleteStrategyRecord') }) }}
         </div>
         <NSpace justify="end" :size="8">
-          <NButton @click="backToDeleteStep1">返回上一步</NButton>
-          <NButton type="error" :loading="deleting" @click="confirmFinalDelete">确认删除</NButton>
+          <NButton @click="backToDeleteStep1">{{ tr('common.prevStep') }}</NButton>
+          <NButton type="error" :loading="deleting" @click="confirmFinalDelete">{{ tr('common.confirmDelete') }}</NButton>
         </NSpace>
       </NSpace>
     </NModal>
