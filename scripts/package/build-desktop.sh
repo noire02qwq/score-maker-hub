@@ -60,7 +60,11 @@ BUILD_TAGS="desktop,production"
 if [ "${OS_NAME}" = "linux" ] && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists webkit2gtk-4.1; then
   BUILD_TAGS="desktop,production,webkit2_41"
 fi
-(cd "${SMH_REPO_ROOT}/desktop" && "${GO_EXE}" build -tags "${BUILD_TAGS}" -ldflags "-s -w" -o "${BIN_DIR}/ScoreMakerHub" .)
+if [ "${OS_NAME}" = "darwin" ]; then
+  (cd "${SMH_REPO_ROOT}/desktop" && CGO_LDFLAGS="${CGO_LDFLAGS:-} -framework UniformTypeIdentifiers" "${GO_EXE}" build -tags "${BUILD_TAGS}" -ldflags "-s -w" -o "${BIN_DIR}/ScoreMakerHub" .)
+else
+  (cd "${SMH_REPO_ROOT}/desktop" && "${GO_EXE}" build -tags "${BUILD_TAGS}" -ldflags "-s -w" -o "${BIN_DIR}/ScoreMakerHub" .)
+fi
 
 echo "[4/4] 构建共享引导器 smh-setup 并拷贝 runtimes/..."
 (cd "${SMH_REPO_ROOT}/installer/bootstrapper" && "${GO_EXE}" build -ldflags "-s -w" -o "${BIN_DIR}/smh-setup" .)
