@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -34,6 +35,16 @@ def main() -> int:
     seg_size = str(cfg.get("segment_size") or 20)
     seg_hop = str(cfg.get("segment_hop_size") or 10)
 
+    common_dir = str(Path(__file__).resolve().parents[2] / "common")
+    if common_dir not in sys.path:
+        sys.path.insert(0, common_dir)
+    from torch_compat import ensure_torch_jit_script
+
+    ensure_torch_jit_script()
+    env = os.environ.copy()
+    existing_pp = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = f"{common_dir}{os.pathsep}{existing_pp}" if existing_pp else common_dir
+
     emit({"type": "progress", "progress": 20, "stage": f"启动 Transkun V2 ({device})"})
     cmd = [
         sys.executable,
@@ -48,7 +59,7 @@ def main() -> int:
         "--segmentHopSize",
         seg_hop,
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    res = subprocess.run(cmd, capture_output=True, text=True, env=env, check=False)
     if res.returncode != 0:
         raise RuntimeError(f"Transkun failed: {(res.stderr or res.stdout)[-400:]}")
 

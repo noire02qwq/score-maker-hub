@@ -25,10 +25,6 @@ RUN set -eux; \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir --index-url "${PIP_INDEX_URL}" uv
 
-WORKDIR /app
-COPY runtimes/common /app/runtimes/common
-COPY runtimes/band /app/runtimes/band
-
 WORKDIR /app/runtimes/band
 RUN --mount=type=cache,target=/root/.cache/uv \
     set -eux; \
@@ -57,7 +53,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
       || uv pip install --python /opt/venv/bin/python --reinstall --no-deps --index-url "${EFFECTIVE_TORCH_INDEX}" "torch>=2.5,<3" "torchaudio>=2.5,<3"; \
     /opt/venv/bin/python -c "import torch, muscriptor; want_cuda='${DEVICE}'=='cuda'; assert (torch.version.cuda is not None)==want_cuda, f'torch={torch.__version__} cuda={torch.version.cuda} want={want_cuda}'; print('band OK:', torch.__version__, 'cuda=', torch.version.cuda)"
 
+COPY runtimes/common /app/runtimes/common
+COPY runtimes/band /app/runtimes/band
+
 ENV PATH="/opt/venv/bin:${PATH}" \
+    PYTHONPATH="/app/runtimes/common" \
     RUNTIME_PORT=8201 \
     TORCH_INDEX=${TORCH_INDEX}
 

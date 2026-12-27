@@ -29,10 +29,6 @@ RUN set -eux; \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir --index-url "${PIP_INDEX_URL}" uv
 
-WORKDIR /app
-COPY runtimes/common /app/runtimes/common
-COPY runtimes/piano /app/runtimes/piano
-
 WORKDIR /app/runtimes/piano
 # 薄执行壳 venv
 RUN --mount=type=cache,target=/root/.cache/uv \
@@ -121,7 +117,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     /opt/venvs/aria/bin/python -c "import torch; want_cuda='${DEVICE}'=='cuda'; assert (torch.version.cuda is not None)==want_cuda, f'torch={torch.__version__} cuda={torch.version.cuda} want={want_cuda}'; print('aria OK:', torch.__version__, 'cuda=', torch.version.cuda)"; \
     /opt/venvs/aria/bin/aria-amt --help >/dev/null
 
+COPY runtimes/common /app/runtimes/common
+COPY runtimes/piano /app/runtimes/piano
+
 ENV PATH="/opt/venv/bin:${PATH}" \
+    PYTHONPATH="/app/runtimes/common" \
     RUNTIME_PORT=8202
 
 EXPOSE 8202

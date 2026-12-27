@@ -33,6 +33,12 @@ def main() -> int:
         device = None
 
     emit({"type": "progress", "progress": 10, "stage": "加载 DuET 模型"})
+    common_dir = str(Path(__file__).resolve().parents[2] / "common")
+    if common_dir not in sys.path:
+        sys.path.insert(0, common_dir)
+    from torch_compat import ensure_torch_jit_script
+
+    ensure_torch_jit_script()
     from duet import DuET
 
     model = DuET.from_pretrained(model_id, device=device)
