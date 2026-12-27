@@ -14,14 +14,7 @@
 | **ByteDance Piano Transcription** | [bytedance/piano_transcription](https://github.com/bytedance/piano_transcription) | **Apache-2.0** | CC BY 4.0（Zenodo 托管） | 钢琴音符 + 踏板高分辨率转录 |
 | **Aria-AMT** | [EleutherAI/aria-amt](https://github.com/EleutherAI/aria-amt) | **Apache-2.0** | 见上游 `loubb/aria-midi` 许可说明 | Seq2Seq 鲁棒钢琴转录 |
 
-## 2. 本机参考 GUI 项目
-
-| 项目 | 许可 | 参考内容 |
-| --- | --- | --- |
-| `muscriptor-gui`（noire02qwq） | MIT | `cuda_probe.py` 联合探测思路、Docker GPU 覆盖、`scripts/services.ps1` 一键脚本模式、MuScriptor SSE 事件流 |
-| `duet-gui`（noire02qwq） | MIT | DuET 薄推理封装、OSMD 乐谱渲染、钢琴卷帘交互、本地权重优先策略 |
-
-## 3. 前端排版、字体、UI 与外部渲染工具
+## 2. 前端排版、字体、UI 与外部渲染工具
 
 | 组件 | 上游仓库 | 许可 | 集成方式 |
 | --- | --- | --- | --- |
@@ -31,7 +24,7 @@
 | **OpenSheetMusicDisplay** | [opensheetmusicdisplay/opensheetmusicdisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) | BSD-3-Clause | MusicXML 矢量五线谱渲染 |
 | **MuseScore 4** | [musescore/MuseScore](https://github.com/musescore/MuseScore) | **GPL-3.0** | **仅作为独立外部命令行子进程调用**，不静态/动态链接进本仓库代码，不随本仓库源码再分发 |
 
-## 4. 后端与运行时框架
+## 3. 后端与运行时框架
 
 | 组件 | 上游仓库 | 许可 |
 | --- | --- | --- |

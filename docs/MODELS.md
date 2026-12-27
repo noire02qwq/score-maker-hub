@@ -39,7 +39,7 @@ powershell -File scripts\services.ps1 weights duet
 powershell -File scripts\services.ps1 weights muscriptor-small
 ```
 
-> 亦可直接在前端**「设置 → 模型权重下载管理」**在线单下、批量下载或取消。若本机 `E:\duet-gui\models\DuET` 或 `E:\muscriptor-gui\data\models` 已有缓存权重，脚本会优先复用。
+> 亦可直接在前端**「设置 → 模型权重下载管理」**在线单下、批量下载或取消。
 
 ## 4. 各模型完整产物与 MusicXML / 延音踏板说明
 

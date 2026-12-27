@@ -14,7 +14,7 @@
 | `runtime-band` | `24201` | `8201` | `shm_size: "2gb"`、`expandable_segments:True` | Python 3.12 + `uv`（MuScriptor + 可选 MuseScore 4） |
 | `runtime-piano` | `24202` | `8202` | `shm_size: "2gb"`、`expandable_segments:True` | Python 3.11 + `uv` 多隔离 venv（DuET / Transkun / ByteDance / Aria-AMT） |
 
-> 默认端口已避开本机 Windows 排除端口 `12400–13334`、`muscriptor-gui`（8080 / 18000 / 8222）和 `duet-gui`（14080 / 19000 / 9222）。如需修改，请仅编辑 `.env`。
+> 默认端口已避开 Windows 排除端口段 `12400–13334` 与常见本地开发端口。如需修改，请仅编辑 `.env`。
 
 ## 2. 一键起停命令
 

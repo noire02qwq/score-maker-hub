@@ -1,7 +1,7 @@
 # Score Maker Hub 五容器编排
 #
 # 默认前端端口：947（http://localhost:947）
-# 宿主机端口避开 Windows 12400-13334、muscriptor-gui (8080/18000/8222) 与 duet-gui (14080/19000/9222)。
+# 宿主机端口避开 Windows 排除端口段 12400-13334。
 # 启动：
 #   powershell -File scripts\services.ps1 up -Mode docker
 # GPU 模式：

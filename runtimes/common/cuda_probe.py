@@ -1,6 +1,6 @@
 """本机 CUDA 与当前 Python 环境 PyTorch 的联合探测。
 
-复用自 muscriptor-gui 的双侧校验思路：
+双侧校验逻辑：
 1. nvidia-smi 能看到本机驱动与 GPU；
 2. 当前解释器内 torch.cuda.is_available() 为真。
 """
