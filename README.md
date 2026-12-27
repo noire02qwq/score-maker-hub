@@ -242,7 +242,7 @@ powershell -File scripts\package\build-installer.ps1 -Version 0.2.0
 ./scripts/package/build-installer.sh --version 0.2.0
 ```
 
-**自动化跨平台发包 CI**：推送 `v*` 标签或手动触发 [.github/workflows/release-desktop.yml](./.github/workflows/release-desktop.yml)，自动在 `windows-latest` / `macos-15` / `ubuntu-24.04` 跑完测试并产出全部原生安装包。
+**自动化跨平台发包 CI**：推送 `v*` 标签或手动触发 [.github/workflows/release-desktop.yml](./.github/workflows/release-desktop.yml)，自动在 `windows-latest` / `macos-latest` / `ubuntu-24.04` 跑完测试并产出全部原生安装包。
 
 ---
 
