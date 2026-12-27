@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -110,6 +112,7 @@ func (e *RuntimeExecutor) ExecuteStream(ctx context.Context, task *biz.Task, onP
 			}
 			return fmt.Errorf("模型运行时执行失败")
 		case "complete":
+			e.tryEngraveDuETPDF(ctx, task)
 			return nil
 		default:
 			if onEvent != nil {
@@ -122,6 +125,43 @@ func (e *RuntimeExecutor) ExecuteStream(ctx context.Context, task *biz.Task, onP
 		return ctx.Err()
 	}
 	return scanner.Err()
+}
+
+func (e *RuntimeExecutor) tryEngraveDuETPDF(ctx context.Context, task *biz.Task) {
+	if task.ModelID != biz.ModelDuET || task.OutputDir == "" {
+		return
+	}
+	if task.ModelConfig != nil {
+		if v, ok := task.ModelConfig["render_pdf"].(bool); ok && !v {
+			return
+		}
+	}
+	xmlPath := filepath.Join(task.OutputDir, "score.musicxml")
+	pdfPath := filepath.Join(task.OutputDir, "score.pdf")
+	if _, err := os.Stat(xmlPath); err != nil {
+		return
+	}
+	if _, err := os.Stat(pdfPath); err == nil {
+		return
+	}
+	body, err := json.Marshal(map[string]string{
+		"musicxml_path":   xmlPath,
+		"output_pdf_path": pdfPath,
+	})
+	if err != nil {
+		return
+	}
+	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(cctx, http.MethodPost, e.bandURL+"/internal/engrave-pdf", bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := e.http.Do(req)
+	if err == nil {
+		_ = resp.Body.Close()
+	}
 }
 
 func (e *RuntimeExecutor) CancelRemote(ctx context.Context, modelID biz.ModelID, taskID string) {

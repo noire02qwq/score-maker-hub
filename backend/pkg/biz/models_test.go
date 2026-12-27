@@ -38,6 +38,37 @@ func TestEvaluateModelAvailability(t *testing.T) {
 	}
 }
 
+func TestModelRegistryOrderingAndMusicXMLMetadata(t *testing.T) {
+	specs := ModelRegistry()
+	if len(specs) != 5 {
+		t.Fatalf("expected 5 models, got %d", len(specs))
+	}
+	if specs[0].ID != ModelDuET || specs[1].ID != ModelMuScriptor {
+		t.Fatalf("expected duet and muscriptor first, got %s and %s", specs[0].ID, specs[1].ID)
+	}
+	for i, s := range specs {
+		hasXML := false
+		for _, out := range s.Outputs {
+			if out == "score.musicxml" {
+				hasXML = true
+				break
+			}
+		}
+		if !hasXML {
+			t.Fatalf("model %s missing score.musicxml in outputs: %v", s.ID, s.Outputs)
+		}
+		if i < 2 {
+			if s.MusicXMLMode != "native" || s.MusicXMLLabel != "自带xml" {
+				t.Fatalf("model %s expected native/自带xml, got %s/%s", s.ID, s.MusicXMLMode, s.MusicXMLLabel)
+			}
+		} else {
+			if s.MusicXMLMode != "adapted" || s.MusicXMLLabel != "适配转xml" {
+				t.Fatalf("model %s expected adapted/适配转xml, got %s/%s", s.ID, s.MusicXMLMode, s.MusicXMLLabel)
+			}
+		}
+	}
+}
+
 func TestInspectWeights(t *testing.T) {
 	tmp := t.TempDir()
 	duetDir := filepath.Join(tmp, "duet")

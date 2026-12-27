@@ -35,6 +35,8 @@ type ModelSpec struct {
 	AcceptedExts    []string       `json:"accepted_exts"`
 	RequiresHFToken bool           `json:"requires_hf_token"`
 	RequiresCUDA    bool           `json:"requires_cuda"`
+	MusicXMLMode    string         `json:"musicxml_mode"`  // native | adapted
+	MusicXMLLabel   string         `json:"musicxml_label"` // 自带xml | 适配转xml
 	DefaultConfig   map[string]any `json:"default_config"`
 	Outputs         []string       `json:"outputs"`
 	Available       bool           `json:"available"`
@@ -45,27 +47,6 @@ type ModelSpec struct {
 func ModelRegistry() []ModelSpec {
 	audioExts := []string{".wav", ".mp3", ".flac", ".ogg", ".m4a"}
 	return []ModelSpec{
-		{
-			ID:              ModelMuScriptor,
-			DisplayName:     "MuScriptor",
-			Category:        "band",
-			Runtime:         RuntimeBand,
-			Description:     "Kyutai × Mirelo 多乐器全曲实时扒谱模型，支持乐器约束、流式音符块轨与乐谱渲染。",
-			RepoURL:         "https://github.com/muscriptor/muscriptor",
-			License:         "MIT",
-			WeightsLicense:  "CC BY-NC 4.0（非商用，Gated）",
-			AcceptedExts:    audioExts,
-			RequiresHFToken: true,
-			RequiresCUDA:    false, // small 可 CPU；large 单独在选项层校验 CUDA
-			DefaultConfig: map[string]any{
-				"model_size":   "small",
-				"device":       "auto",
-				"instruments":  []string{},
-				"detect_tempo": "best-effort",
-				"render_pdf":   true,
-			},
-			Outputs: []string{"transcription.mid", "notes.json", "beat_grid.json", "score.musicxml", "*.pdf"},
-		},
 		{
 			ID:              ModelDuET,
 			DisplayName:     "DuET",
@@ -78,6 +59,8 @@ func ModelRegistry() []ModelSpec {
 			AcceptedExts:    append(append([]string{}, audioExts...), ".mid", ".midi"),
 			RequiresHFToken: false,
 			RequiresCUDA:    false,
+			MusicXMLMode:    "native",
+			MusicXMLLabel:   "自带xml",
 			DefaultConfig: map[string]any{
 				"device":        "auto",
 				"input_type":    "auto",
@@ -85,41 +68,69 @@ func ModelRegistry() []ModelSpec {
 				"auto_spelling": true,
 				"auto_runs":     true,
 				"auto_gliss":    true,
+				"key_switch":    6,
 				"render_pdf":    true,
 			},
-			Outputs: []string{"score.musicxml", "score.mid", "review.json", "notes.json", "score.npz", "frames.csv", "report.json", "score.pdf"},
+			Outputs: []string{"score.musicxml", "score.mid", "performance.mid", "review.json", "notes.json", "score.npz", "frames.csv", "report.json", "score.pdf"},
+		},
+		{
+			ID:              ModelMuScriptor,
+			DisplayName:     "MuScriptor",
+			Category:        "band",
+			Runtime:         RuntimeBand,
+			Description:     "Kyutai × Mirelo 多乐器全曲实时扒谱模型，支持乐器约束、流式音符块轨与 --format sheets 乐谱渲染。",
+			RepoURL:         "https://github.com/muscriptor/muscriptor",
+			License:         "MIT",
+			WeightsLicense:  "CC BY-NC 4.0（非商用，Gated）",
+			AcceptedExts:    audioExts,
+			RequiresHFToken: true,
+			RequiresCUDA:    false, // small 可 CPU；large 单独在选项层校验 CUDA
+			MusicXMLMode:    "native",
+			MusicXMLLabel:   "自带xml",
+			DefaultConfig: map[string]any{
+				"model_size":   "small",
+				"device":       "auto",
+				"instruments":  []string{},
+				"detect_tempo": "best-effort",
+				"render_pdf":   true,
+			},
+			Outputs: []string{"score.musicxml", "transcription.mid", "score.mid", "notes.json", "beat_grid.json", "report.json", "full_score.pdf", "*.pdf"},
 		},
 		{
 			ID:              ModelTranskun,
 			DisplayName:     "Transkun",
 			Category:        "piano",
 			Runtime:         RuntimePiano,
-			Description:     "Transformer + Neural Semi-CRF 高精度钢琴音频转 MIDI 模型（V2 No Pedal Ext）。",
+			Description:     "Transformer + Neural Semi-CRF 高精度钢琴音频转 MIDI 模型（V2 No Pedal Ext），自动转写 MusicXML。",
 			RepoURL:         "https://github.com/Yujia-Yan/Transkun",
 			License:         "MIT",
 			WeightsLicense:  "MIT（随包内置/公开）",
 			AcceptedExts:    audioExts,
 			RequiresHFToken: false,
 			RequiresCUDA:    false,
+			MusicXMLMode:    "adapted",
+			MusicXMLLabel:   "适配转xml",
 			DefaultConfig: map[string]any{
 				"device":           "auto",
 				"segment_size":     20,
 				"segment_hop_size": 10,
 			},
-			Outputs: []string{"transcription.mid", "notes.json", "report.json"},
+			Outputs: []string{"score.musicxml", "transcription.mid", "notes.json", "report.json"},
 		},
 		{
 			ID:              ModelByteDance,
 			DisplayName:     "ByteDance Piano",
 			Category:        "piano",
 			Runtime:         RuntimePiano,
-			Description:     "高分辨率钢琴音符与延音踏板（CC64）CRNN 转录模型，隔离运行于 numpy<2.0 环境。",
+			Description:     "高分辨率钢琴音符与延音踏板（CC64）CRNN 转录模型，隔离运行于 numpy<2.0 环境，自动转写 MusicXML。",
 			RepoURL:         "https://github.com/bytedance/piano_transcription",
 			License:         "Apache-2.0",
 			WeightsLicense:  "CC BY 4.0（Zenodo 公开）",
 			AcceptedExts:    audioExts,
 			RequiresHFToken: false,
 			RequiresCUDA:    false,
+			MusicXMLMode:    "adapted",
+			MusicXMLLabel:   "适配转xml",
 			DefaultConfig: map[string]any{
 				"device":                 "auto",
 				"onset_threshold":        0.3,
@@ -128,20 +139,22 @@ func ModelRegistry() []ModelSpec {
 				"pedal_offset_threshold": 0.2,
 				"segment_seconds":        10,
 			},
-			Outputs: []string{"transcription.mid", "notes.json", "report.json"},
+			Outputs: []string{"score.musicxml", "transcription.mid", "notes.json", "pedals.json", "report.json"},
 		},
 		{
 			ID:              ModelAriaAMT,
 			DisplayName:     "Aria-AMT",
 			Category:        "piano",
 			Runtime:         RuntimePiano,
-			Description:     "EleutherAI 推出的 Whisper 式 Seq2Seq 鲁棒钢琴转录模型，复杂/真实录音抗噪能力强（刚需 CUDA）。",
+			Description:     "EleutherAI 推出的 Whisper 式 Seq2Seq 鲁棒钢琴转录模型，抗噪能力强（刚需 CUDA），自动转写 MusicXML。",
 			RepoURL:         "https://github.com/EleutherAI/aria-amt",
 			License:         "Apache-2.0",
 			WeightsLicense:  "见上游 loubb/aria-midi 许可说明",
 			AcceptedExts:    audioExts,
 			RequiresHFToken: false,
 			RequiresCUDA:    true,
+			MusicXMLMode:    "adapted",
+			MusicXMLLabel:   "适配转xml",
 			DefaultConfig: map[string]any{
 				"device":     "cuda",
 				"variant":    "medium-double",
@@ -149,7 +162,7 @@ func ModelRegistry() []ModelSpec {
 				"compile":    false,
 				"q8":         false,
 			},
-			Outputs: []string{"transcription.mid", "notes.json", "report.json"},
+			Outputs: []string{"score.musicxml", "transcription.mid", "notes.json", "aria.log", "transcribe.log", "report.json"},
 		},
 	}
 }
