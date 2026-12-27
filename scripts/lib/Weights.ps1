@@ -10,7 +10,6 @@ function Get-WeightManifest {
             )
             RequiresHFToken = $true
             EstMB = 400
-            LocalHints = @("E:\muscriptor-gui\data\models\small")
         },
         @{
             Id = "muscriptor-medium"
@@ -20,7 +19,6 @@ function Get-WeightManifest {
             )
             RequiresHFToken = $true
             EstMB = 1200
-            LocalHints = @("E:\muscriptor-gui\data\models\medium")
         },
         @{
             Id = "muscriptor-large"
@@ -30,7 +28,6 @@ function Get-WeightManifest {
             )
             RequiresHFToken = $true
             EstMB = 5500
-            LocalHints = @("E:\muscriptor-gui\data\models\large", "E:\muscriptor-gui\data\models")
         },
         @{
             Id = "duet"
@@ -41,7 +38,6 @@ function Get-WeightManifest {
             )
             RequiresHFToken = $false
             EstMB = 450
-            LocalHints = @("E:\duet-gui\models\DuET")
         },
         @{
             Id = "bytedance-piano"
@@ -51,7 +47,6 @@ function Get-WeightManifest {
             )
             RequiresHFToken = $false
             EstMB = 172
-            LocalHints = @()
         },
         @{
             Id = "aria-amt-medium-double"
@@ -61,7 +56,6 @@ function Get-WeightManifest {
             )
             RequiresHFToken = $false
             EstMB = 1400
-            LocalHints = @()
         }
     )
 }
@@ -86,16 +80,7 @@ function Show-WeightsStatus {
         $status = if ($okCount -eq $entry.Files.Count) { "[READY]" } else { "[MISS ]" }
         $color = if ($okCount -eq $entry.Files.Count) { "Green" } else { "Yellow" }
         $mb = [math]::Round($bytes / 1MB, 1)
-        $hint = ""
-        if ($okCount -lt $entry.Files.Count) {
-            foreach ($h in $entry.LocalHints) {
-                if (Test-Path -LiteralPath $h) {
-                    $hint = " (本机发现可用缓存: $h)"
-                    break
-                }
-            }
-        }
-        Write-Host ("  {0} {1,-26} {2,6} MB / ~{3,4} MB{4}" -f $status, $entry.Id, $mb, $entry.EstMB, $hint) -ForegroundColor $color
+        Write-Host ("  {0} {1,-26} {2,6} MB / ~{3,4} MB" -f $status, $entry.Id, $mb, $entry.EstMB) -ForegroundColor $color
     }
     Write-Host "  [BUILT] transkun-v2                (随包内置/可选自定义权重)" -ForegroundColor Cyan
 }
@@ -128,19 +113,6 @@ function Download-Weights {
                 Write-Host "已存在跳过: $($entry.Id)/$($f.Name)" -ForegroundColor DarkGray
                 continue
             }
-            # 优先复用本机已有参考项目权重
-            $copied = $false
-            foreach ($h in $entry.LocalHints) {
-                $cand = Join-Path $h $f.Name
-                if (Test-Path -LiteralPath $cand) {
-                    Write-Host "从本机缓存复制: $cand -> $dst" -ForegroundColor Cyan
-                    Copy-Item -LiteralPath $cand -Destination $dst -Force
-                    $copied = $true
-                    break
-                }
-            }
-            if ($copied) { continue }
-
             $url = if ($Source -eq "hf") { $f.Hf } else { $f.Mirror }
             Write-Host "下载 $($entry.Id)/$($f.Name) <- $url" -ForegroundColor Cyan
             if ($curl) {
