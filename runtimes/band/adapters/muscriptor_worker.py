@@ -61,9 +61,9 @@ def load_muscriptor_adaptive(
         model = TranscriptionModel.load_model(weights_path=weights, device=target_device)
         return model, "cpu", "float32"
 
-    from muscriptor.models.lm import TorchAutocast
-    from muscriptor.tokenizer import MT3Tokenizer
     from muscriptor.transcription_model import (
+        MT3Tokenizer,
+        TorchAutocast,
         _build_model,
         _remap_single_codebook_keys,
         _resolve_config,
