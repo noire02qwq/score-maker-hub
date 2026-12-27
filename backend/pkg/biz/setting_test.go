@@ -34,3 +34,23 @@ func TestMaskSecret(t *testing.T) {
 		t.Errorf("expected hf_1...abcd, got %q", got)
 	}
 }
+
+func TestNormalizeLocale(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"zh-CN", LocaleZhCN},
+		{"zh", LocaleZhCN},
+		{"en-US", LocaleEnUS},
+		{"en", LocaleEnUS},
+		{"EN-GB", LocaleEnUS},
+		{"", LocaleZhCN},
+		{"unknown", LocaleZhCN},
+	}
+	for _, tc := range cases {
+		if got := NormalizeLocale(tc.in); got != tc.want {
+			t.Errorf("NormalizeLocale(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

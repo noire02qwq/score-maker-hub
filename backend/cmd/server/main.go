@@ -39,12 +39,33 @@ func main() {
 		taskRepo = mem
 		settingRepo = mem
 		log.Printf("[backend] storage mode: memory (mock/dev)")
+	case "sqlite":
+		sqliteStore, err := data.NewSQLiteStore(cfg.Storage.SQLitePath)
+		if err != nil {
+			log.Fatalf("init sqlite: %v", err)
+		}
+		defer func() { _ = sqliteStore.Close() }()
+		mctx, mcancel := context.WithTimeout(context.Background(), 30*time.Second)
+		if err := data.RunMigrations(mctx, sqliteStore.DB(), "sqlite3"); err != nil {
+			mcancel()
+			log.Fatalf("migrate sqlite: %v", err)
+		}
+		mcancel()
+		taskRepo = sqliteStore
+		settingRepo = sqliteStore
+		log.Printf("[backend] storage mode: sqlite (%s)", cfg.Storage.SQLitePath)
 	default:
 		mysqlStore, err := data.NewMySQLStore(cfg.Storage.MySQLDSN)
 		if err != nil {
 			log.Fatalf("init mysql: %v", err)
 		}
 		defer func() { _ = mysqlStore.Close() }()
+		mctx, mcancel := context.WithTimeout(context.Background(), 60*time.Second)
+		if err := data.RunMigrations(mctx, mysqlStore.DB(), "mysql"); err != nil {
+			mcancel()
+			log.Fatalf("migrate mysql: %v", err)
+		}
+		mcancel()
 		taskRepo = mysqlStore
 		settingRepo = mysqlStore
 		log.Printf("[backend] storage mode: mysql")

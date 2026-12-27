@@ -27,6 +27,8 @@ func NewMySQLStore(dsn string) (*MySQLStore, error) {
 	return &MySQLStore{db: db}, nil
 }
 
+func (s *MySQLStore) DB() *sql.DB { return s.db }
+
 func (s *MySQLStore) Close() error {
 	if s.db != nil {
 		return s.db.Close()

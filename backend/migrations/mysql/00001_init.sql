@@ -1,5 +1,4 @@
--- Score Maker Hub MySQL 8.0 初始化表结构
-
+-- +goose Up
 CREATE TABLE IF NOT EXISTS `tasks` (
     `id` CHAR(36) NOT NULL PRIMARY KEY COMMENT '任务 UUID',
     `name` VARCHAR(255) NOT NULL COMMENT '任务名称（默认取上传音频去后缀文件名）',
@@ -33,3 +32,7 @@ INSERT IGNORE INTO `app_settings` (`key`, `value`) VALUES
     ('theme', 'nord-stage'),
     ('hf_endpoint', 'https://hf-mirror.com'),
     ('default_output_dir', '/data/outputs');
+
+-- +goose Down
+DROP TABLE IF EXISTS `app_settings`;
+DROP TABLE IF EXISTS `tasks`;

@@ -23,6 +23,7 @@ func NewMemoryStore(defaultOutputDir, hfEndpoint, hfToken string) *MemoryStore {
 		tasks: make(map[string]biz.Task),
 		settings: map[string]string{
 			biz.SettingTheme:            biz.ThemeNordStage,
+			biz.SettingLocale:           biz.LocaleZhCN,
 			biz.SettingHFEndpoint:       hfEndpoint,
 			biz.SettingHFToken:          hfToken,
 			biz.SettingDefaultOutputDir: defaultOutputDir,

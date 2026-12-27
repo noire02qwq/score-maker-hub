@@ -21,8 +21,9 @@ type ServerConfig struct {
 }
 
 type StorageConfig struct {
-	Mode     string `yaml:"mode"` // mysql | memory (未来支持 sqlite)
-	MySQLDSN string `yaml:"mysql_dsn"`
+	Mode       string `yaml:"mode"` // mysql | sqlite | memory
+	MySQLDSN   string `yaml:"mysql_dsn"`
+	SQLitePath string `yaml:"sqlite_path"`
 }
 
 type PathsConfig struct {
@@ -51,8 +52,9 @@ func Default() *Config {
 			HTTPAddr: ":8000",
 		},
 		Storage: StorageConfig{
-			Mode:     "mysql",
-			MySQLDSN: "smh:score_maker_dev@tcp(127.0.0.1:24306)/score_maker_hub?charset=utf8mb4&parseTime=True&loc=Local",
+			Mode:       "mysql",
+			MySQLDSN:   "smh:score_maker_dev@tcp(127.0.0.1:24306)/score_maker_hub?charset=utf8mb4&parseTime=True&loc=Local",
+			SQLitePath: "./data/score_maker_hub.db",
 		},
 		Paths: PathsConfig{
 			DataDir:          "./data",
@@ -100,6 +102,9 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("MYSQL_DSN"); v != "" {
 		cfg.Storage.MySQLDSN = v
+	}
+	if v := os.Getenv("SQLITE_PATH"); v != "" {
+		cfg.Storage.SQLitePath = v
 	}
 	if v := os.Getenv("DATA_DIR"); v != "" {
 		cfg.Paths.DataDir = v
