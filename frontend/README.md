@@ -2,7 +2,7 @@
 
 基于 **Vite 6 + TypeScript 5.7 + Vue 3.5 + Naive UI 2.41 + Pinia 3.0 + Vue Router** 构建的桌面级单页应用，包管理器统一使用 **`pnpm`**。
 
-> 返回总览：[项目总 README](../README.md) · 整体规格：[docs/SPEC.md](../docs/SPEC.md) · 架构边界：[docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)
+> 返回总览：[项目总 README](../README.md) · 版本链规格：[docs/specs/README.md](../docs/specs/README.md) · 架构边界：[docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)
 
 ## 目录结构
 

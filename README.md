@@ -81,8 +81,8 @@ score-maker-hub/
 ├── scripts/                      # Windows PowerShell 一键运维脚本（[README](./scripts/README.md)）
 │   ├── services.ps1              # 统一入口（deps/cuda/build/up/down/restart/status/logs/weights）
 │   └── lib/                      # Common / Pnpm / Uv / Cuda / Docker / Weights
-├── docs/                         # 人类可读整体设计与运维文档（[README](./docs/README.md)）
-├── openspec/                     # OpenSpec 分模块规格文档（[README](./openspec/README.md)）
+├── docs/                         # 人类可读设计文档与版本链规格 docs/specs/（[README](./docs/README.md)）
+├── openspec/                     # OpenSpec 架构分模块规格（[README](./openspec/README.md)）
 ├── docker-compose.yml            # 5 容器基础编排（默认 CPU，shm_size 2G，expandable_segments）
 ├── docker-compose.gpu.yml        # NVIDIA GPU 透传与 CUDA (cu126) 构建覆盖
 ├── .env.example                  # 环境变量配置模板（复制为 .env 后按需修改）
@@ -100,11 +100,11 @@ score-maker-hub/
   - [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)（参考项目、字体与权重许可声明）
   - [LICENSE](./LICENSE)（Apache-2.0）
 - **整体设计与运维（[`docs/`](./docs/README.md)）**
-  - [docs/SPEC.md](./docs/SPEC.md) — 整体产品规格书（同步 `v0.1.0`）
+  - [docs/specs/README.md](./docs/specs/README.md) — **版本链规格目录**（[0-1-0.md](./docs/specs/0-1-0.md) 基线 · [0-2-0.md](./docs/specs/0-2-0.md) 增量改动待评审）
   - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — 系统架构、分层职责与 Python 最小边界红线
   - [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — Docker 5 容器部署、单服务重建与故障排查
   - [docs/MODELS.md](./docs/MODELS.md) — 7 个模型权重下载、HF Token 分仓库许可与产物说明
-  - [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) — 本地开发、TDD 红-绿-重构、测试命令与 Git 协作规范
+  - [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) — 环境红线、双轨规格规范、TDD、测试命令与 Git 协作规范
 - **各代码层模块文档**
   - [frontend/README.md](./frontend/README.md) — 前端目录、主题、组件与 `pnpm` 命令
   - [backend/README.md](./backend/README.md) — 后端目录、完整 `/api/v1/*` 接口表与 Go 命令
@@ -113,9 +113,20 @@ score-maker-hub/
     - [runtimes/piano/README.md](./runtimes/piano/README.md) — `runtime-piano`（3 个隔离 venv × 4 模型）
     - [runtimes/common/README.md](./runtimes/common/README.md) — `common` 共享工具库与回归单测
   - [scripts/README.md](./scripts/README.md) — `services.ps1` 一键脚本与子模块说明
-- **OpenSpec 分模块规格（[`openspec/`](./openspec/README.md)）**
+- **OpenSpec 架构分模块规格（[`openspec/`](./openspec/README.md)）**
   - [openspec/project.md](./openspec/project.md)
-  - [workspace-shell](./openspec/specs/workspace-shell/spec.md) · [dashboard](./openspec/specs/dashboard/spec.md) · [studio](./openspec/specs/studio/spec.md) · [task-queue](./openspec/specs/task-queue/spec.md) · [settings-gate](./openspec/specs/settings-gate/spec.md) · [model-adapters](./openspec/specs/model-adapters/spec.md) · [ops-scripts](./openspec/specs/ops-scripts/spec.md)
+  - [workspace-shell](./openspec/specs/workspace-shell/spec.md) · [dashboard](./openspec/specs/dashboard/spec.md) · [studio](./openspec/specs/studio/spec.md) · [task-queue](./openspec/specs/task-queue/spec.md) · [settings-gate](./openspec/specs/settings-gate/spec.md) · [model-adapters](./openspec/specs/model-adapters/spec.md) · [db-migrations](./openspec/specs/db-migrations/spec.md) · [i18n](./openspec/specs/i18n/spec.md) · [desktop-wails-installer](./openspec/specs/desktop-wails-installer/spec.md) · [ops-scripts](./openspec/specs/ops-scripts/spec.md)
+
+---
+
+## 规格文档规范（双轨制）
+
+本仓库通过**版本链**与**架构分模块**两条互链、同步演进的轨道规范设计与变更：
+
+- **版本链规格（[`docs/specs/`](./docs/specs/README.md)）**：命名格式 `<major>-<minor>-<patch>.md`（如 `0-1-0.md`、`0-2-0.md`），记录每个版本的基线与增量改动，便于评审与回溯。
+- **架构分模块规格（[`openspec/specs/`](./openspec/README.md)）**：命名格式 `<module>/spec.md`，按系统模块维护最新全量契约，便于设计与实现对齐。
+- **运维脚本双端同步**：`scripts/` 下的 PowerShell（`*.ps1`）与 macOS/Linux Bash（`*.sh`）脚本须保持同步演进（详见 [ops-scripts](./openspec/specs/ops-scripts/spec.md)）。
+- 完整协作流程见 [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md)。
 
 ---
 
@@ -175,7 +186,6 @@ powershell -File scripts\services.ps1 up -Mode docker
 
 ## 参考项目、致谢与开源许可
 
-- **本机参考 GUI 项目**：`muscriptor-gui`、`duet-gui`（noire02qwq，MIT）
 - **上游模型仓库**：[wei-zeng98/DuET](https://github.com/wei-zeng98/DuET)、[muscriptor/muscriptor](https://github.com/muscriptor/muscriptor)、[Yujia-Yan/Transkun](https://github.com/Yujia-Yan/Transkun)、[bytedance/piano_transcription](https://github.com/bytedance/piano_transcription)、[EleutherAI/aria-amt](https://github.com/EleutherAI/aria-amt)
 - **排版与字体**：[sivan/heti](https://github.com/sivan/heti)（MIT）、[lxgw/LxgwWenKai](https://github.com/lxgw/LxgwWenKai)（SIL OFL-1.1）
 - **完整声明**：详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)

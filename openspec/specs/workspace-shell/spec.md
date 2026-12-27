@@ -1,6 +1,6 @@
 # Spec: 全局导航壳与视觉排版（`workspace-shell`）
 
-> 返回导航：[openspec/README.md](../../README.md) · 整体规格：[docs/SPEC.md](../../../docs/SPEC.md)
+> 返回导航：[openspec/README.md](../../README.md) · 版本链规格：[docs/specs/README.md](../../../docs/specs/README.md)
 
 ## Requirements
 
@@ -17,7 +17,9 @@
 - 页眉配色统一通过 `--smh-header-*` CSS 变量驱动，切换主题实时生效。
 - 支持 `system`（跟随系统）并兼容历史值 `light`/`dark`。
 
-### 3. 字体、排版与全局过渡
+### 3. 字体、排版、国际化联动与全局过渡
 - 主字体：**霞鹜文楷（`LXGW WenKai`）**（`@fontsource/lxgw-wenkai` 本地打包）。
-- **`sivan/heti`**：`.heti.smh-prose` 仅作用于说明正文容器，不干扰 Naive UI 控件。
+- **`sivan/heti`**：`.heti.smh-prose` 仅作用于说明正文容器，不干扰 Naive UI 控件；**`v0.2.0`** 起仅在 `zh-CN` 语言下启用中文排印规则，`en-US` 降级为简洁西文排版。
+- **`v0.2.0` i18n 联动**：`<NConfigProvider>` 响应式绑定 Naive UI `locale` 与 `date-locale`，切换语言同步更新 `<html lang>` 与 `document.title`。
+- **Wails 桌面壳联动（`v0.2.0`）**：在 Wails 桌面环境中侧边栏底部准确展示 `sqlite` 存储模式，并自动通过原生绑定对接目录选择与打开文件管理器能力。
 - 过渡动效：接入 `NLoadingBarProvider` 路由进度条与 `smh-page-fade` 切页过渡，遵守 `prefers-reduced-motion`。

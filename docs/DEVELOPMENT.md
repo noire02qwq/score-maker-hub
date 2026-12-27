@@ -9,7 +9,18 @@
 - 仓库内缓存隔离：`.cache/pnpm-store`、`.cache/uv`、`.cache/run`。
 - 若本机缺失 `pnpm` / `uv` 等全局 CLI，`scripts/services.ps1` 统一安装至 `D:\Tools`。
 
-## 2. TDD 红-绿-重构（Red-Green-Refactor）开发纪律
+## 2. 双轨规格文档规范（版本链 + 架构分模块）
+
+本仓库通过两条互链、严格同步的规格路线规范设计与开发：
+
+1. **版本链规格（[`docs/specs/`](./specs/README.md)）**：命名格式 `<major>-<minor>-<patch>.md`（如 [0-1-0.md](./specs/0-1-0.md)、[0-2-0.md](./specs/0-2-0.md)），按版本记录基线与增量改动。
+2. **架构分模块规格（[`openspec/specs/`](../openspec/README.md)）**：按功能域维护最新全量模块契约（如 `workspace-shell`、`db-migrations`、`i18n`、`desktop-wails-installer` 等）。
+
+**执行流程**：进入新版本前先补齐对应的 `docs/specs/<version>.md` 与受影响的 `openspec/specs/<module>/spec.md`，确认后再从 `dev` 拉分支开发；实现过程中若有设计变更，必须在同一分支同步更新双轨规格。
+
+> **运维脚本双端同步**：`scripts/` 下所有 PowerShell 脚本（`*.ps1`）须同步维护等价的 macOS/Linux Bash 脚本（`*.sh`，兼容 Bash 3.2+ 与 LF 换行），并在同一分支/提交集中一起变更。
+
+## 3. TDD 红-绿-重构（Red-Green-Refactor）开发纪律
 
 所有新增逻辑与 Bug 修复必须遵循 TDD 闭环：
 
@@ -37,7 +48,7 @@ docker exec score-maker-hub-runtime-piano-1 /opt/venvs/bytedance/bin/python -m u
 
 > **提示**：Windows 宿主机若偶发 `vue-tsc` 内存不足，可在 Docker `frontend` 容器内执行生产构建验证（`node:22-alpine` 会完整运行 `vue-tsc --noEmit && vite build`）。
 
-## 3. 及时分批提交（Atomic Batched Commits）
+## 4. 及时分批提交（Atomic Batched Commits）
 
 - **禁止**把不相关改动攒成一个巨型 commit。
 - 每完成一个独立可验证的子单元立即提交，统一使用 **Conventional Commits**：
@@ -49,7 +60,7 @@ docker exec score-maker-hub-runtime-piano-1 /opt/venvs/bytedance/bin/python -m u
   - `refactor(<scope>): ...`（重构）
   - `chore(<scope>): ...`（构建/脚本/配置）
 
-## 4. 本地一键开发模式（无需启动 MySQL 容器）
+## 5. 本地一键开发模式（无需启动 MySQL 容器）
 
 ```powershell
 # 一键准备依赖
@@ -62,14 +73,14 @@ powershell -File scripts\services.ps1 up -Mode local -Mock
 powershell -File scripts\services.ps1 down
 ```
 
-## 5. Git 分支策略
+## 6. Git 分支策略
 
 - `master`：稳定发版分支（当前已发布 Pre-release **`v0.1.0`**）与规范文档基线。
 - `dev`：日常开发集成分支。
 - `feat/<phase>` / `fix/<issue>`：每个开发阶段从 `dev` 拉出新分支，验证通过并经用户验收后再合回 `dev`。
 - **实时推送**：每次原子提交完成后立即执行 `git push` 推送至 `origin`。
 
-## 6. 下期 Wails 全依赖打包演进
+## 7. 下期 Wails 全依赖打包演进
 
 - `backend/pkg/data` 通过 `TaskRepo` / `SettingRepo` 抽象存储层：Docker 版使用 MySQL 8.0，下期 Wails 单机安装包切换纯 Go SQLite 驱动，业务与前端零改动。
 - `frontend/src/api/client.ts` 已预留 `window.go.main.App.GetApiBase()` 与 `SelectDirectory()` 注入优先级，下期无缝内嵌至 Wails WebView。

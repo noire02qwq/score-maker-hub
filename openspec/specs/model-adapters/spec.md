@@ -1,6 +1,6 @@
 # Spec: 五大模型适配器与薄运行时契约（`model-adapters`）
 
-> 返回导航：[openspec/README.md](../../README.md) · 整体规格：[docs/SPEC.md](../../../docs/SPEC.md)
+> 返回导航：[openspec/README.md](../../README.md) · 版本链规格：[docs/specs/README.md](../../../docs/specs/README.md)
 
 ## 1. 模型能力与权重目录
 

@@ -8,7 +8,7 @@
 
 | 文档 | 内容概要 | 适合读者 |
 | --- | --- | --- |
-| [SPEC.md](./SPEC.md) | 整体产品规格书（模型能力、双主题配色、页面与交互、API 与数据层） | 所有人 |
+| [specs/README.md](./specs/README.md) | **版本链规格目录**（按版本记录改动：[0-1-0.md](./specs/0-1-0.md) 基线、[0-2-0.md](./specs/0-2-0.md) 增量待评审），与 `openspec/specs/` 构成双轨体系 | 所有人 |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | 系统拓扑、前后端分层、Python 最小职责红线、共享非推理制谱模块与 Wails 演进 | 开发者 / 架构师 |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Docker 5 容器部署、端口表、GPU 自动探测、单服务重建与常见故障排查 | 运维 / 使用者 |
 | [MODELS.md](./MODELS.md) | 7 个权重目录约定、HF Token 获取与分仓库许可、ModelScope 镜像、完整产物说明 | 使用者 |
@@ -17,5 +17,5 @@
 ## 推荐阅读路径
 
 - **首次部署使用**：[README.md](../README.md) → [DEPLOYMENT.md](./DEPLOYMENT.md) → [MODELS.md](./MODELS.md)
-- **理解项目设计**：[SPEC.md](./SPEC.md) → [ARCHITECTURE.md](./ARCHITECTURE.md) → [openspec/README.md](../openspec/README.md)
+- **理解项目设计**：[specs/README.md](./specs/README.md) → [ARCHITECTURE.md](./ARCHITECTURE.md) → [openspec/README.md](../openspec/README.md)
 - **参与开发贡献**：[DEVELOPMENT.md](./DEVELOPMENT.md) → 各层 `README.md`（[frontend](../frontend/README.md) / [backend](../backend/README.md) / [runtimes](../runtimes/README.md) / [scripts](../scripts/README.md)）

@@ -2,7 +2,7 @@
 
 本文档明确前端、Go Kratos 后端、数据库、Python 运行时与 Docker 卷之间的**严格职责边界**，核心原则是：**一切业务路由、调度、门控与文件管理收口在 Go 层，Python 部分只承担最小必要的模型推理执行**。
 
-> 返回总览：[项目总 README](../README.md) · 整体规格：[SPEC.md](./SPEC.md) · 文档索引：[docs/README.md](./README.md)
+> 返回总览：[项目总 README](../README.md) · 版本链规格：[specs/README.md](./specs/README.md) · 文档索引：[docs/README.md](./README.md)
 
 ---
 

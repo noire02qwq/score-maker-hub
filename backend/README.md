@@ -2,7 +2,7 @@
 
 基于 **Go 1.25 + Kratos v2** 构建的核心业务与调度层。所有对外 API、串行队列、门控校验、文件树、ZIP 流式打包与数据库访问均收口在此层。
 
-> 返回总览：[项目总 README](../README.md) · 架构边界：[docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) · 整体规格：[docs/SPEC.md](../docs/SPEC.md)
+> 返回总览：[项目总 README](../README.md) · 架构边界：[docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) · 版本链规格：[docs/specs/README.md](../docs/specs/README.md)
 
 ## 目录结构
 
