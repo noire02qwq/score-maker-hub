@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -41,12 +42,37 @@ type WeightsManager struct {
 	jobs      map[string]*downloadJob
 }
 
+func isHFAuthHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "huggingface.co" || strings.HasSuffix(h, ".huggingface.co") {
+		return true
+	}
+	if h == "hf-mirror.com" || strings.HasSuffix(h, ".hf-mirror.com") {
+		return true
+	}
+	return h == "127.0.0.1" || h == "localhost"
+}
+
 func NewWeightsManager(modelsDir string, catalog []WeightSpec, client *http.Client) *WeightsManager {
 	if len(catalog) == 0 {
 		catalog = WeightCatalog()
 	}
 	if client == nil {
-		client = &http.Client{}
+		client = &http.Client{
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 10 {
+					return errors.New("stopped after 10 redirects")
+				}
+				if len(via) > 0 && isHFAuthHost(req.URL.Hostname()) {
+					if auth := via[0].Header.Get("Authorization"); auth != "" {
+						req.Header.Set("Authorization", auth)
+					}
+				} else {
+					req.Header.Del("Authorization")
+				}
+				return nil
+			},
+		}
 	}
 	return &WeightsManager{
 		modelsDir: modelsDir,
@@ -188,7 +214,7 @@ func (wm *WeightsManager) runDownload(ctx context.Context, spec WeightSpec, sour
 		job.activeFile = f.Name
 		wm.mu.Unlock()
 
-		n, err := wm.downloadSingleFile(ctx, url, dst, spec.RequiresHFToken, hfToken, spec.ID, job, completedFilesBytes)
+		n, err := wm.downloadSingleFile(ctx, url, dst, spec.RequiresHFToken, hfToken, spec.GatePageURL, spec.ID, job, completedFilesBytes)
 		if err != nil {
 			if ctx.Err() != nil {
 				wm.clearIfCurrent(spec.ID, job)
@@ -208,6 +234,7 @@ func (wm *WeightsManager) downloadSingleFile(
 	url, dst string,
 	useToken bool,
 	hfToken string,
+	gatePageURL string,
 	id string,
 	job *downloadJob,
 	priorBytes int64,
@@ -216,7 +243,7 @@ func (wm *WeightsManager) downloadSingleFile(
 	if err != nil {
 		return 0, err
 	}
-	if useToken && hfToken != "" {
+	if useToken && hfToken != "" && isHFAuthHost(req.URL.Hostname()) {
 		req.Header.Set("Authorization", "Bearer "+hfToken)
 	}
 	resp, err := wm.client.Do(req)
@@ -225,6 +252,12 @@ func (wm *WeightsManager) downloadSingleFile(
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		if gatePageURL != "" {
+			return 0, fmt.Errorf("下载失败 HTTP %d：当前 Token 无权访问该仓库，请先前往 %s 同意许可，或切换至「国内镜像 (ModelScope / hf-mirror)」下载", resp.StatusCode, gatePageURL)
+		}
+		return 0, fmt.Errorf("下载失败 HTTP %d：鉴权未通过或无访问权限，请检查 HF Token 或切换至国内镜像源", resp.StatusCode)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return 0, fmt.Errorf("下载失败 HTTP %d: %s", resp.StatusCode, url)
 	}

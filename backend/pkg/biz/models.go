@@ -221,9 +221,14 @@ func WeightCatalog() []WeightSpec {
 			MarkerFiles: []string{"model.safetensors"},
 			Files: []WeightFile{
 				{
+					Name:        "config.json",
+					OfficialURL: "https://huggingface.co/MuScriptor/muscriptor-small/resolve/main/config.json",
+					MirrorURL:   "https://modelscope.cn/models/MuScriptor/muscriptor-small/resolve/master/config.json",
+				},
+				{
 					Name:        "model.safetensors",
 					OfficialURL: "https://huggingface.co/MuScriptor/muscriptor-small/resolve/main/model.safetensors",
-					MirrorURL:   "https://hf-mirror.com/MuScriptor/muscriptor-small/resolve/main/model.safetensors",
+					MirrorURL:   "https://modelscope.cn/models/MuScriptor/muscriptor-small/resolve/master/model.safetensors",
 				},
 			},
 			EstimatedMB:     400,
@@ -231,7 +236,7 @@ func WeightCatalog() []WeightSpec {
 			RequiresCUDA:    false,
 			License:         "CC BY-NC 4.0",
 			OfficialURL:     "https://huggingface.co/MuScriptor/muscriptor-small/resolve/main/model.safetensors",
-			MirrorURL:       "https://hf-mirror.com/MuScriptor/muscriptor-small/resolve/main/model.safetensors",
+			MirrorURL:       "https://modelscope.cn/models/MuScriptor/muscriptor-small/resolve/master/model.safetensors",
 			GatePageURL:     "https://huggingface.co/MuScriptor/muscriptor-small",
 		},
 		{
@@ -242,9 +247,14 @@ func WeightCatalog() []WeightSpec {
 			MarkerFiles: []string{"model.safetensors"},
 			Files: []WeightFile{
 				{
+					Name:        "config.json",
+					OfficialURL: "https://huggingface.co/MuScriptor/muscriptor-medium/resolve/main/config.json",
+					MirrorURL:   "https://modelscope.cn/models/MuScriptor/muscriptor-medium/resolve/master/config.json",
+				},
+				{
 					Name:        "model.safetensors",
 					OfficialURL: "https://huggingface.co/MuScriptor/muscriptor-medium/resolve/main/model.safetensors",
-					MirrorURL:   "https://hf-mirror.com/MuScriptor/muscriptor-medium/resolve/main/model.safetensors",
+					MirrorURL:   "https://modelscope.cn/models/MuScriptor/muscriptor-medium/resolve/master/model.safetensors",
 				},
 			},
 			EstimatedMB:     1200,
@@ -252,7 +262,7 @@ func WeightCatalog() []WeightSpec {
 			RequiresCUDA:    false,
 			License:         "CC BY-NC 4.0",
 			OfficialURL:     "https://huggingface.co/MuScriptor/muscriptor-medium/resolve/main/model.safetensors",
-			MirrorURL:       "https://hf-mirror.com/MuScriptor/muscriptor-medium/resolve/main/model.safetensors",
+			MirrorURL:       "https://modelscope.cn/models/MuScriptor/muscriptor-medium/resolve/master/model.safetensors",
 			GatePageURL:     "https://huggingface.co/MuScriptor/muscriptor-medium",
 		},
 		{
@@ -263,9 +273,14 @@ func WeightCatalog() []WeightSpec {
 			MarkerFiles: []string{"model.safetensors"},
 			Files: []WeightFile{
 				{
+					Name:        "config.json",
+					OfficialURL: "https://huggingface.co/MuScriptor/muscriptor-large/resolve/main/config.json",
+					MirrorURL:   "https://modelscope.cn/models/MuScriptor/muscriptor-large/resolve/master/config.json",
+				},
+				{
 					Name:        "model.safetensors",
 					OfficialURL: "https://huggingface.co/MuScriptor/muscriptor-large/resolve/main/model.safetensors",
-					MirrorURL:   "https://hf-mirror.com/MuScriptor/muscriptor-large/resolve/main/model.safetensors",
+					MirrorURL:   "https://modelscope.cn/models/MuScriptor/muscriptor-large/resolve/master/model.safetensors",
 				},
 			},
 			EstimatedMB:     5500,
@@ -273,7 +288,7 @@ func WeightCatalog() []WeightSpec {
 			RequiresCUDA:    true,
 			License:         "CC BY-NC 4.0",
 			OfficialURL:     "https://huggingface.co/MuScriptor/muscriptor-large/resolve/main/model.safetensors",
-			MirrorURL:       "https://hf-mirror.com/MuScriptor/muscriptor-large/resolve/main/model.safetensors",
+			MirrorURL:       "https://modelscope.cn/models/MuScriptor/muscriptor-large/resolve/master/model.safetensors",
 			GatePageURL:     "https://huggingface.co/MuScriptor/muscriptor-large",
 		},
 		{

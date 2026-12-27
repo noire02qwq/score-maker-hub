@@ -196,7 +196,26 @@ const columns: DataTableColumns<WeightStatus> = [
       if (row.status === 'error') {
         return h(NSpace, { size: 4, vertical: true }, () => [
           h(NTag, { type: 'error', size: 'small' }, { default: () => '下载失败' }),
-          h('span', { style: 'font-size: 11px; color: var(--smh-text-muted)' }, row.download_error || '请重试'),
+          h(
+            'span',
+            { style: 'font-size: 11px; color: var(--smh-text-muted); white-space: normal; word-break: break-word' },
+            row.download_error || '请重试',
+          ),
+          row.gate_page_url
+            ? h(
+                NButton,
+                {
+                  tag: 'a',
+                  href: row.gate_page_url,
+                  target: '_blank',
+                  size: 'tiny',
+                  quaternary: true,
+                  type: 'primary',
+                  style: 'align-self: flex-start; padding: 0',
+                },
+                { default: () => '前往同意许可' },
+              )
+            : null,
         ])
       }
       return h(NSpace, { size: 6, align: 'center' }, () => [
@@ -337,13 +356,33 @@ onBeforeUnmount(() => {
           </NButton>
           <NButton
             tag="a"
+            href="https://huggingface.co/MuScriptor/muscriptor-small"
+            target="_blank"
+            quaternary
+            type="primary"
+          >
+            <template #icon><NIcon><OpenOutline /></NIcon></template>
+            同意 Small 许可
+          </NButton>
+          <NButton
+            tag="a"
+            href="https://huggingface.co/MuScriptor/muscriptor-medium"
+            target="_blank"
+            quaternary
+            type="primary"
+          >
+            <template #icon><NIcon><OpenOutline /></NIcon></template>
+            同意 Medium 许可
+          </NButton>
+          <NButton
+            tag="a"
             href="https://huggingface.co/MuScriptor/muscriptor-large"
             target="_blank"
             quaternary
             type="primary"
           >
             <template #icon><NIcon><OpenOutline /></NIcon></template>
-            前往同意 MuScriptor 许可
+            同意 Large 许可
           </NButton>
         </NSpace>
       </NSpace>
@@ -474,7 +513,7 @@ onBeforeUnmount(() => {
       <template #header-extra>
         <NSpace :size="8" align="center">
           <NRadioGroup v-model:value="downloadSource" size="small">
-            <NRadioButton value="hf-mirror">hf-mirror 镜像</NRadioButton>
+            <NRadioButton value="hf-mirror">国内镜像 (ModelScope / hf-mirror)</NRadioButton>
             <NRadioButton value="hf">官方源</NRadioButton>
           </NRadioGroup>
           <NButton size="small" @click="settingsStore.refreshWeights()">
