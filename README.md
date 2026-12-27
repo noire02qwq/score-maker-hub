@@ -109,7 +109,9 @@ score-maker-hub/
 ├── .env.example                  # 环境变量配置模板（复制为 .env 后按需修改）
 ├── data/                         # 运行时共享挂载目录（uploads/outputs/models，已忽略出 Git）
 ├── LICENSE                       # Apache License 2.0
-└── THIRD_PARTY_NOTICES.md        # 第三方组件与模型权重许可声明
+├── THIRD_PARTY_NOTICES.md        # 第三方组件与模型权重许可声明
+├── CONTRIBUTING.md               # 贡献指南（双轨规格、分支流、TDD 与合规）
+└── AGENTS.md                     # AI 编程助手协作规范与工程红线
 ```
 
 ---
@@ -118,6 +120,8 @@ score-maker-hub/
 
 - **根目录总览**
   - [README.md](./README.md)（本文档：项目全貌、双链路运行与打包指南、文档树导航）
+  - [CONTRIBUTING.md](./CONTRIBUTING.md)（贡献指南：双轨规格、分支流、TDD 与测试矩阵）
+  - [AGENTS.md](./AGENTS.md)（AI 编程助手协作规范、架构边界与工程红线）
   - [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)（上游模型、字体、框架与许可声明）
   - [LICENSE](./LICENSE)（Apache-2.0）
 - **整体设计与运维（[`docs/`](./docs/README.md)）**
@@ -226,7 +230,7 @@ cp -n .env.example .env
 | **Linux Debian/Ubuntu (`amd64` / `arm64`)** | `score-maker-hub_<ver>_<arch>.deb`（`nfpm`） | 系统默认 `/opt/score-maker-hub/` + `.desktop`；数据与运行时落入 `~/.local/share/score-maker-hub/` | `apt` 自动补装 `webkit2gtk` / `gtk3` / `ffmpeg` / `libsndfile1` / `git` |
 | **Linux Fedora/RHEL (`amd64` / `arm64`)** | `score-maker-hub-<ver>.<arch>.rpm`（`nfpm`） | 系统默认 `/opt/score-maker-hub/` + `.desktop`；数据与运行时落入 `~/.local/share/score-maker-hub/` | `dnf` 自动补装 `webkit2gtk4.1` / `gtk3` / `ffmpeg-free` / `libsndfile` / `git` |
 
-**本地打包命令（产物输出至 `dist/installer/`，已被 `.gitignore` 忽略）：**
+**本地打包命令（产物输出至 `dist/installer/` 并同步至 `releases/v<ver>/`，均已被 `.gitignore` 忽略，仅用于后续发布 GitHub Release）：**
 
 ```powershell
 # Windows（需本机 Go 1.25 + pnpm + NSIS）
@@ -238,7 +242,7 @@ powershell -File scripts\package\build-installer.ps1 -Version 0.2.0
 ./scripts/package/build-installer.sh --version 0.2.0
 ```
 
-**自动化跨平台发包 CI**：推送 `v*` 标签或手动触发 [.github/workflows/release-desktop.yml](./.github/workflows/release-desktop.yml)，自动在 `windows-latest` / `macos-14` / `ubuntu-24.04` 跑完测试并产出全部原生安装包。
+**自动化跨平台发包 CI**：推送 `v*` 标签或手动触发 [.github/workflows/release-desktop.yml](./.github/workflows/release-desktop.yml)，自动在 `windows-latest` / `macos-15` / `ubuntu-24.04` 跑完测试并产出全部原生安装包。
 
 ---
 

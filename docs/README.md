@@ -18,4 +18,4 @@
 
 - **首次部署使用**：[README.md](../README.md) → [DEPLOYMENT.md](./DEPLOYMENT.md) → [MODELS.md](./MODELS.md)
 - **理解项目设计**：[specs/README.md](./specs/README.md) → [ARCHITECTURE.md](./ARCHITECTURE.md) → [openspec/README.md](../openspec/README.md)
-- **参与开发贡献**：[DEVELOPMENT.md](./DEVELOPMENT.md) → 各层 `README.md`（[frontend](../frontend/README.md) / [backend](../backend/README.md) / [runtimes](../runtimes/README.md) / [scripts](../scripts/README.md)）
+- **参与开发贡献**：[CONTRIBUTING.md](../CONTRIBUTING.md) / [AGENTS.md](../AGENTS.md) → [DEVELOPMENT.md](./DEVELOPMENT.md) → 各层 `README.md`（[frontend](../frontend/README.md) / [backend](../backend/README.md) / [runtimes](../runtimes/README.md) / [scripts](../scripts/README.md)）
