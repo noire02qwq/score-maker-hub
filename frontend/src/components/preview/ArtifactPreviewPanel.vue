@@ -185,22 +185,29 @@ onMounted(loadTree)
 .smh-preview-spin {
   flex: 1 1 0;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
+.smh-preview-spin :deep(.n-spin-container),
 .smh-preview-spin :deep(.n-spin-content) {
   flex: 1 1 0;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .smh-preview-split {
   flex: 1 1 0;
   min-height: 0;
+  height: 100%;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 12px;
   overflow: hidden;
 }
@@ -210,17 +217,21 @@ onMounted(loadTree)
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
 }
 
 .smh-preview-pane :deep(.n-card__content) {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 @media (max-width: 900px) {
   .smh-preview-split {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
     overflow-y: auto;
   }
 }
