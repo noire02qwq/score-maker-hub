@@ -132,7 +132,7 @@ const enUS: MessageSchema = {
     taskNamePlaceholder: 'Auto-filled after uploading audio',
     outputParentLabel: 'Output Parent Directory (leave blank for default)',
     currentModel: 'Selected model: {id}',
-    nextToCompose: 'Next: Configure Model Parameters',
+    nextToCompose: 'Next: Detailed Settings',
     modelConfigTitle: 'Model Parameters: {id}',
     noTaskAlert: 'No task created yet. Please upload audio in the Config tab and click Next.',
     executionStatus: 'Execution Status',

@@ -130,7 +130,7 @@ const zhCN = {
     taskNamePlaceholder: '上传音频后自动生成',
     outputParentLabel: '输出目录父路径（留空则使用默认路径）',
     currentModel: '当前模型：{id}',
-    nextToCompose: '下一步：编写模型参数',
+    nextToCompose: '下一步：进入详细设置',
     modelConfigTitle: '模型详细配置：{id}',
     noTaskAlert: '尚未创建任务，请先在「配置」页上传音频并点击下一步。',
     executionStatus: '执行状态',
