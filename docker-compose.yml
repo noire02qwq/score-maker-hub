@@ -110,6 +110,7 @@ services:
       HF_TOKEN: ${HF_TOKEN:-}
       HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
       DEVICE: ${RUNTIME_DEVICE:-auto}
+      PYTORCH_CUDA_ALLOC_CONF: ${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
     volumes:
       - ${HOST_UPLOADS_ROOT:-./data/uploads}:/data/uploads:ro
       - ${HOST_OUTPUT_ROOT:-./data/outputs}:/data/outputs
@@ -138,6 +139,7 @@ services:
       HF_TOKEN: ${HF_TOKEN:-}
       HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
       DEVICE: ${RUNTIME_DEVICE:-auto}
+      PYTORCH_CUDA_ALLOC_CONF: ${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
     volumes:
       - ${HOST_UPLOADS_ROOT:-./data/uploads}:/data/uploads:ro
       - ${HOST_OUTPUT_ROOT:-./data/outputs}:/data/outputs

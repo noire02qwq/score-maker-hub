@@ -1,11 +1,25 @@
-"""MuScriptor 子进程适配器：流式上报实时音符块与节拍网格，落盘 MIDI/JSON/可选乐谱。"""
+"""MuScriptor 子进程适配器：流式上报实时音符块与节拍网格，内置显存自适应低峰值加载与 OOM 降档恢复。"""
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import sys
 from pathlib import Path
+
+COMMON_DIR = str(Path(__file__).resolve().parents[2] / "common")
+if COMMON_DIR not in sys.path:
+    sys.path.insert(0, COMMON_DIR)
+
+from gpu_memory import (  # noqa: E402
+    configure_cuda_allocator,
+    is_bf16_supported,
+    is_cuda_oom,
+    pick_muscriptor_dtype,
+    query_gpu_memory_mb,
+    release_cuda_memory,
+)
 
 
 def emit(event: dict) -> None:
@@ -19,31 +33,111 @@ def resolve_weights(size: str, models_dir: Path) -> str:
     return size
 
 
-def main() -> int:
-    req = json.loads(sys.stdin.read())
-    cfg = req.get("config") or {}
-    if req.get("hf_token"):
-        os.environ["HF_TOKEN"] = str(req["hf_token"])
-    if req.get("hf_endpoint"):
-        os.environ["HF_ENDPOINT"] = str(req["hf_endpoint"])
+def load_muscriptor_adaptive(
+    weights: str,
+    requested_device: str,
+    force_dtype: str | None = None,
+    size_label: str = "",
+):
+    """低峰值显存加载 MuScriptor：CUDA 模式下先在 CPU 构建并加载权重，转换精度后再迁入显存。
 
-    input_path = Path(req["input_path"])
-    output_dir = Path(req["output_dir"])
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    size = str(cfg.get("model_size") or "small").lower()
-    device = str(cfg.get("device") or "auto").lower()
-    if device == "gpu":
-        device = "cuda"
-    instruments = list(cfg.get("instruments") or [])
-    detect_tempo_raw = str(cfg.get("detect_tempo") or "best-effort").lower()
-    models_dir = Path(os.environ.get("MODELS_DIR", "/data/models"))
-    weights = resolve_weights(size, models_dir)
-
-    emit({"type": "progress", "progress": 10, "stage": f"加载 MuScriptor ({size})"})
+    返回 (model, actual_device_str, actual_dtype_str)。
+    """
+    configure_cuda_allocator()
+    import torch
     from muscriptor.transcription_model import TranscriptionModel
 
-    model = TranscriptionModel.load_model(weights_path=weights, device=None if device == "auto" else device)
+    release_cuda_memory(torch)
+
+    req = (requested_device or "auto").lower()
+    if req == "gpu":
+        req = "cuda"
+    use_cuda = req in ("auto", "cuda") and torch.cuda.is_available()
+    target_device = torch.device("cuda" if use_cuda else "cpu")
+
+    if not use_cuda:
+        label = size_label or weights
+        emit({"type": "progress", "progress": 10, "stage": f"加载 MuScriptor ({label} · cpu · float32)"})
+        model = TranscriptionModel.load_model(weights_path=weights, device=target_device)
+        return model, "cpu", "float32"
+
+    from muscriptor.models.lm import TorchAutocast
+    from muscriptor.tokenizer import MT3Tokenizer
+    from muscriptor.transcription_model import (
+        _build_model,
+        _remap_single_codebook_keys,
+        _resolve_config,
+        _resolve_source,
+        download_if_necessary,
+    )
+    from safetensors.torch import load_file
+
+    source = _resolve_source(weights)
+    weights_path = download_if_necessary(source)
+    model_cfg = _resolve_config(source, weights_path)
+    weight_bytes = Path(weights_path).stat().st_size if Path(weights_path).is_file() else 0
+    free_mb, _ = query_gpu_memory_mb(torch)
+    bf16_ok = is_bf16_supported(torch)
+    dtype_name = force_dtype or pick_muscriptor_dtype(weight_bytes, free_mb, bf16_ok)
+    target_dtype = getattr(torch, dtype_name)
+
+    label = size_label or Path(weights_path).parent.name
+    free_gb = free_mb / 1024 if free_mb > 0 else 0.0
+    emit(
+        {
+            "type": "progress",
+            "progress": 10,
+            "stage": f"加载 MuScriptor ({label} · cuda · {dtype_name} · 可用显存 {free_gb:.1f} GB)",
+        }
+    )
+
+    # 关键：在 CPU 构建与加载 safetensors，避免 1.3B FP32 模型与 state_dict 同时驻留显存导致 8 GB 显卡 OOM。
+    lm_model = _build_model(torch.device("cpu"), model_cfg)
+    lm_model.eval()
+    state_dict = load_file(str(weights_path), device="cpu")
+    state_dict = _remap_single_codebook_keys(state_dict)
+    lm_model.load_state_dict(state_dict, assign=True)
+    del state_dict
+    gc.collect()
+
+    if target_dtype != torch.float32:
+        lm_model.to(target_dtype)
+        # 条件编码器（梅尔谱等）保持 fp32，防止安静段落数值下溢。
+        lm_model.condition_provider.float()
+
+    autocast_dtype = target_dtype if target_dtype != torch.float32 else torch.float16
+    lm_model.autocast = TorchAutocast(enabled=True, device_type="cuda", dtype=autocast_dtype)
+    lm_model.to(target_device)
+    for mod in lm_model.modules():
+        if hasattr(mod, "device"):
+            mod.device = target_device
+
+    tokenizer = MT3Tokenizer(
+        instrument_vocabulary="MT3_FULL_PLUS",
+        max_shift_steps=1001,
+    )
+    release_cuda_memory(torch)
+    return TranscriptionModel(model=lm_model, tokenizer=tokenizer, device=target_device), "cuda", dtype_name
+
+
+def _run_once(
+    weights: str,
+    size: str,
+    requested_device: str,
+    force_dtype: str | None,
+    input_path: Path,
+    output_dir: Path,
+    instruments: list[str],
+    detect_tempo_raw: str,
+) -> tuple[str, str, int]:
+    import torch
+
+    model, actual_device, actual_dtype = load_muscriptor_adaptive(
+        weights=weights,
+        requested_device=requested_device,
+        force_dtype=force_dtype,
+        size_label=size,
+    )
 
     beat_grid = None
     if detect_tempo_raw != "false":
@@ -65,8 +159,9 @@ def main() -> int:
                 encoding="utf-8",
             )
             emit({"type": "beat_grid", "bpm": grid_payload["bpm"], "beats_per_bar": grid_payload["beats_per_bar"]})
+        release_cuda_memory(torch)
 
-    emit({"type": "progress", "progress": 25, "stage": "开始多乐器实时扒谱"})
+    emit({"type": "progress", "progress": 25, "stage": f"开始多乐器实时扒谱 ({actual_device} · {actual_dtype})"})
 
     raw_events: list = []
     notes: list[dict] = []
@@ -89,13 +184,15 @@ def main() -> int:
                 "end": float(ev.start_time),
             }
             live_map[idx] = n
-            emit({
-                "type": "note_start",
-                "index": idx,
-                "instrument": n["instrument"],
-                "pitch": n["pitch"],
-                "start_time": n["start"],
-            })
+            emit(
+                {
+                    "type": "note_start",
+                    "index": idx,
+                    "instrument": n["instrument"],
+                    "pitch": n["pitch"],
+                    "start_time": n["start"],
+                }
+            )
         elif kind == "NoteEndEvent":
             idx = int(ev.start_event_index)
             if idx in live_map:
@@ -107,8 +204,98 @@ def main() -> int:
     midi_bytes = model.events_to_midi_bytes(iter(raw_events), beat_grid=beat_grid)
     (output_dir / "transcription.mid").write_bytes(midi_bytes)
     (output_dir / "notes.json").write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding="utf-8")
+    return actual_device, actual_dtype, len(notes)
+
+
+def main() -> int:
+    configure_cuda_allocator()
+    req = json.loads(sys.stdin.read())
+    cfg = req.get("config") or {}
+    if req.get("hf_token"):
+        os.environ["HF_TOKEN"] = str(req["hf_token"])
+    if req.get("hf_endpoint"):
+        os.environ["HF_ENDPOINT"] = str(req["hf_endpoint"])
+
+    input_path = Path(req["input_path"])
+    output_dir = Path(req["output_dir"])
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    size = str(cfg.get("model_size") or "small").lower()
+    requested_device = str(cfg.get("device") or "auto").lower()
+    if requested_device == "gpu":
+        requested_device_norm = "gpu"
+        attempt_device = "cuda"
+    else:
+        requested_device_norm = requested_device
+        attempt_device = requested_device
+
+    instruments = list(cfg.get("instruments") or [])
+    detect_tempo_raw = str(cfg.get("detect_tempo") or "best-effort").lower()
+    models_dir = Path(os.environ.get("MODELS_DIR", "/data/models"))
+    weights = resolve_weights(size, models_dir)
+
+    import torch
+
+    tried_half = False
+    force_dtype: str | None = None
+    while True:
+        try:
+            actual_device, actual_dtype, note_count = _run_once(
+                weights=weights,
+                size=size,
+                requested_device=attempt_device,
+                force_dtype=force_dtype,
+                input_path=input_path,
+                output_dir=output_dir,
+                instruments=instruments,
+                detect_tempo_raw=detect_tempo_raw,
+            )
+            break
+        except Exception as exc:  # noqa: BLE001
+            if not is_cuda_oom(exc) or attempt_device == "cpu":
+                raise
+            free_mb, _ = query_gpu_memory_mb(torch)
+            release_cuda_memory(torch)
+            if not tried_half:
+                tried_half = True
+                half_dtype = "bfloat16" if is_bf16_supported(torch) else "float16"
+                if force_dtype != half_dtype:
+                    force_dtype = half_dtype
+                    emit(
+                        {
+                            "type": "progress",
+                            "progress": 10,
+                            "stage": f"显存紧张，切换为 {half_dtype} 半精度重试",
+                        }
+                    )
+                    continue
+            if requested_device_norm == "auto":
+                attempt_device = "cpu"
+                force_dtype = "float32"
+                emit(
+                    {
+                        "type": "progress",
+                        "progress": 10,
+                        "stage": "GPU 显存不足，自动回退至 CPU 继续推理",
+                    }
+                )
+                continue
+            raise RuntimeError(
+                f"GPU 显存不足（可用 {free_mb / 1024:.1f} GB），建议切换为「自动」设备或选择 Medium/Small 规格"
+            ) from exc
+
     (output_dir / "report.json").write_text(
-        json.dumps({"model_id": "muscriptor", "size": size, "note_count": len(notes)}, ensure_ascii=False, indent=2),
+        json.dumps(
+            {
+                "model_id": "muscriptor",
+                "size": size,
+                "device": actual_device,
+                "dtype": actual_dtype,
+                "note_count": note_count,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
         encoding="utf-8",
     )
     emit({"type": "complete"})

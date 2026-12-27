@@ -26,6 +26,7 @@ class SubprocessManager:
         if env:
             merged_env.update(env)
         merged_env["PYTHONUNBUFFERED"] = "1"
+        merged_env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
         popen_kwargs: dict = {
             "stdin": subprocess.PIPE,

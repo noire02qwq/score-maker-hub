@@ -1,4 +1,4 @@
-"""DuET 子进程适配器：优先加载本地 /data/models/duet 权重，输出 MusicXML/MIDI/JSON/CSV。"""
+"""DuET 子进程适配器：优先加载本地 /data/models/duet 权重，内置显存 OOM 自动回退 CPU。"""
 
 from __future__ import annotations
 
@@ -7,12 +7,19 @@ import os
 import sys
 from pathlib import Path
 
+COMMON_DIR = str(Path(__file__).resolve().parents[2] / "common")
+if COMMON_DIR not in sys.path:
+    sys.path.insert(0, COMMON_DIR)
+
+from gpu_memory import configure_cuda_allocator, is_cuda_oom, release_cuda_memory  # noqa: E402
+
 
 def emit(event: dict) -> None:
     print(json.dumps(event, ensure_ascii=False), flush=True)
 
 
 def main() -> int:
+    configure_cuda_allocator()
     req = json.loads(sys.stdin.read())
     cfg = req.get("config") or {}
     if req.get("hf_token"):
@@ -26,22 +33,20 @@ def main() -> int:
     local_dir = models_dir / "duet"
     model_id = str(local_dir) if (local_dir / "config.json").is_file() and (local_dir / "model.safetensors").is_file() else "Wayne42/DuET"
 
-    device = str(cfg.get("device") or "auto").lower()
-    if device == "gpu":
+    requested_device = str(cfg.get("device") or "auto").lower()
+    if requested_device == "gpu":
         device = "cuda"
-    if device == "auto":
+    elif requested_device == "auto":
         device = None
+    else:
+        device = requested_device
 
     emit({"type": "progress", "progress": 10, "stage": "加载 DuET 模型"})
-    common_dir = str(Path(__file__).resolve().parents[2] / "common")
-    if common_dir not in sys.path:
-        sys.path.insert(0, common_dir)
     from torch_compat import ensure_torch_jit_script
 
     ensure_torch_jit_script()
+    import torch
     from duet import DuET
-
-    model = DuET.from_pretrained(model_id, device=device)
 
     input_type = str(cfg.get("input_type") or "auto").lower()
     is_midi = input_type == "midi" or (input_type == "auto" and input_path.suffix.lower() in {".mid", ".midi"})
@@ -52,11 +57,24 @@ def main() -> int:
         pct = 20 + int((done / total) * 75)
         emit({"type": "progress", "progress": min(95, pct), "stage": f"DuET 推理窗口 {done}/{total}"})
 
-    emit({"type": "progress", "progress": 20, "stage": "执行 DuET 演奏转乐谱"})
-    if is_midi:
-        model.transcribe(str(input_path), str(output_dir), progress=on_progress)
-    else:
-        model.transcribe_audio(str(input_path), str(output_dir), progress=on_progress)
+    while True:
+        try:
+            model = DuET.from_pretrained(model_id, device=device)
+            emit({"type": "progress", "progress": 20, "stage": f"执行 DuET 演奏转乐谱 ({device or 'auto'})"})
+            if is_midi:
+                model.transcribe(str(input_path), str(output_dir), progress=on_progress)
+            else:
+                model.transcribe_audio(str(input_path), str(output_dir), progress=on_progress)
+            break
+        except Exception as exc:  # noqa: BLE001
+            if not is_cuda_oom(exc) or device == "cpu":
+                raise
+            release_cuda_memory(torch)
+            if requested_device == "auto":
+                device = "cpu"
+                emit({"type": "progress", "progress": 15, "stage": "GPU 显存不足，自动回退至 CPU 继续推理"})
+                continue
+            raise
 
     emit({"type": "progress", "progress": 100, "stage": "DuET 转写完成"})
     emit({"type": "complete"})

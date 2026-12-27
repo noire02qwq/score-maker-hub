@@ -1,4 +1,4 @@
-"""Transkun V2 子进程适配器：进程内直调 transkun（规避 pkg_resources 缺失与 PyTorch 2.6+/2.16+ 兼容性）。"""
+"""Transkun V2 子进程适配器：进程内直调 transkun（内置显存自适应分段、半精度与 OOM 回退）。"""
 
 from __future__ import annotations
 
@@ -6,6 +6,18 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+
+COMMON_DIR = str(Path(__file__).resolve().parents[2] / "common")
+if COMMON_DIR not in sys.path:
+    sys.path.insert(0, COMMON_DIR)
+
+from gpu_memory import (  # noqa: E402
+    adapt_segment_seconds,
+    configure_cuda_allocator,
+    is_cuda_oom,
+    query_gpu_memory_mb,
+    release_cuda_memory,
+)
 
 
 def emit(event: dict) -> None:
@@ -45,6 +57,7 @@ def load_stereo_audio(path: Path, target_sr: int):
 
 
 def main() -> int:
+    configure_cuda_allocator()
     req = json.loads(sys.stdin.read())
     cfg = req.get("config") or {}
     input_path = Path(req["input_path"])
@@ -52,9 +65,6 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     out_midi = output_dir / "transcription.mid"
 
-    common_dir = str(Path(__file__).resolve().parents[2] / "common")
-    if common_dir not in sys.path:
-        sys.path.insert(0, common_dir)
     from torch_compat import ensure_torch_jit_script, ensure_torch_load_compat
 
     ensure_torch_jit_script()
@@ -67,14 +77,20 @@ def main() -> int:
     from soxr import resample as soxr_resample
     from transkun.Data import writeMidi
 
-    device = str(cfg.get("device") or "auto").lower()
-    if device == "gpu":
+    requested_device = str(cfg.get("device") or "auto").lower()
+    if requested_device == "gpu":
         device = "cuda"
-    if device == "auto":
+    elif requested_device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
+    else:
+        device = "cpu"
 
     seg_size = float(cfg.get("segment_size") or 20)
     seg_hop = float(cfg.get("segment_hop_size") or 10)
+    if device == "cuda":
+        free_mb, _ = query_gpu_memory_mb(torch)
+        seg_size = adapt_segment_seconds(seg_size, free_mb, min_sec=6.0)
+        seg_hop = min(seg_hop, max(2.0, seg_size / 2.0))
 
     emit({"type": "progress", "progress": 15, "stage": f"加载 Transkun V2 ({device})"})
     pretrained_dir = Path(transkun.__file__).parent / "pretrained"
@@ -85,22 +101,50 @@ def main() -> int:
     TransKun = conf_mgr["Model"].module.TransKun
     conf = conf_mgr["Model"].config
 
-    checkpoint = torch.load(str(weight_path), map_location=device, weights_only=False)
-    model = TransKun(conf=conf).to(device)
+    checkpoint = torch.load(str(weight_path), map_location="cpu", weights_only=False)
     state_dict = checkpoint.get("best_state_dict") or checkpoint["state_dict"]
-    model.load_state_dict(state_dict, strict=False)
-    model.eval()
 
-    emit({"type": "progress", "progress": 40, "stage": "解码音频并执行 Transkun 推理"})
-    fs, audio = load_stereo_audio(input_path, target_sr=model.fs)
-    if fs != model.fs:
-        audio = soxr_resample(audio, fs, model.fs)
-    if audio.ndim == 1:
-        audio = np.stack([audio, audio], axis=-1)
-    x = torch.from_numpy(np.asarray(audio, dtype=np.float32)).to(device)
+    use_amp = False
+    audio_raw: tuple[int, np.ndarray] | None = None
+    while True:
+        try:
+            model = TransKun(conf=conf).to(device)
+            model.load_state_dict(state_dict, strict=False)
+            model.eval()
 
-    with torch.no_grad():
-        notes = model.transcribe(x, stepInSecond=seg_hop, segmentSizeInSecond=seg_size)
+            if audio_raw is None:
+                emit({"type": "progress", "progress": 40, "stage": "解码音频并执行 Transkun 推理"})
+                audio_raw = load_stereo_audio(input_path, target_sr=model.fs)
+            fs, audio = audio_raw
+            if fs != model.fs:
+                audio = soxr_resample(audio, fs, model.fs)
+            if audio.ndim == 1:
+                audio = np.stack([audio, audio], axis=-1)
+            x = torch.from_numpy(np.asarray(audio, dtype=np.float32)).to(device)
+
+            with torch.inference_mode():
+                if device == "cuda" and use_amp:
+                    with torch.amp.autocast("cuda", dtype=torch.float16):
+                        notes = model.transcribe(x, stepInSecond=seg_hop, segmentSizeInSecond=seg_size)
+                else:
+                    notes = model.transcribe(x, stepInSecond=seg_hop, segmentSizeInSecond=seg_size)
+            break
+        except Exception as exc:  # noqa: BLE001
+            if not is_cuda_oom(exc) or device == "cpu":
+                raise
+            release_cuda_memory(torch)
+            if not use_amp or seg_size > 8.0:
+                use_amp = True
+                seg_size = min(seg_size, 8.0)
+                seg_hop = min(seg_hop, 4.0)
+                emit({"type": "progress", "progress": 40, "stage": "显存紧张，缩短窗口至 8s 并启用 FP16 重试"})
+                continue
+            if requested_device == "auto":
+                device = "cpu"
+                use_amp = False
+                emit({"type": "progress", "progress": 40, "stage": "GPU 显存不足，自动回退至 CPU 继续推理"})
+                continue
+            raise
 
     emit({"type": "progress", "progress": 90, "stage": "写入 MIDI 与报告"})
     out = writeMidi(notes)
@@ -110,6 +154,7 @@ def main() -> int:
             {
                 "model_id": "transkun",
                 "device": device,
+                "amp_fp16": use_amp,
                 "segment_size": seg_size,
                 "segment_hop_size": seg_hop,
                 "note_count": len(notes),
