@@ -15,6 +15,7 @@
 | `torch_compat.py` | `test_torch_compat.py` | PyTorch 2.6+/2.16+ 兼容垫片（`torch.jit.script` 透传与 `torch.load` `weights_only=False` 回退） |
 | `aria_compat.py` | `test_aria_compat.py` | 为 Aria-AMT 提供基于 `ffmpeg` 的音频解码补丁（规避 `torchaudio StreamReader` 兼容问题） |
 | `sitecustomize.py` | — | Python 启动钩子，按环境变量自动注入兼容垫片 |
+| — | `test_desktop_venv_resolve.py` | 验证 `SMH_VENVS_DIR` 在 Windows / Unix 下的桌面隔离 venv 解析优先级 |
 
 ## 运行单元测试
 

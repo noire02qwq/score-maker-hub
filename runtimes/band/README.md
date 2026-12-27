@@ -22,3 +22,4 @@ runtimes/band/
 - **OOM 自动恢复**：启用 `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`；`auto` 模式下显存不足自动降半精度或回退 CPU。
 - **完整乐谱产物（`自带xml`）**：输出听感版 `transcription.mid` 与量化版 `score.mid`；检测到 MuseScore 4 CLI 时调用官方 `write_sheets()` 生成 `score.musicxml`、`full_score.pdf` 与分谱/六线谱 PDF；无头环境未安装 MuseScore 4 时自动回退至 [common/midi_to_musicxml.py](../common/midi_to_musicxml.py)（`mode="band"`）。
 - **构建参数**：默认 `DEVICE=cpu`，叠加 `docker-compose.gpu.yml` 时自动使用 `DEVICE=cuda` 与 `TORCH_INDEX=https://download.pytorch.org/whl/cu126`；Compose 默认配置 `shm_size: "2gb"`。
+- **桌面独立 venv 支持**：`runner.py` 优先读取环境变量 `SMH_VENVS_DIR` 定位 `<InstallDir>/runtime-env/venvs/band`。

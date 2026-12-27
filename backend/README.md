@@ -8,14 +8,21 @@
 
 ```text
 backend/
-├── cmd/server/main.go                    # 服务启动入口与依赖装配
-├── configs/config.yaml                   # Kratos 基础配置
-├── migrations/001_init.sql               # MySQL 8.0 初始化表结构（tasks / app_settings）
+├── cmd/
+│   ├── server/main.go                    # 服务启动入口（含 Goose 启动自动迁移）
+│   └── migrate/main.go                   # 数据库迁移 CLI（up / down / status / version）
+├── configs/config.yaml                   # Kratos 基础配置（mysql / sqlite / memory）
+├── migrations/
+│   ├── embed.go                          # //go:embed 双数据库方言迁移
+│   ├── mysql/                            # 00001_init.sql / 00002_add_locale_setting.sql
+│   └── sqlite/                           # 00001_init.sql / 00002_add_locale_setting.sql
 ├── pkg/
-│   ├── conf/conf.go                      # 环境变量与配置解析
+│   ├── conf/conf.go                      # 环境变量与配置解析（含 SQLITE_PATH）
 │   ├── data/
-│   │   ├── repo.go                       # TaskRepo / SettingRepo 存储接口（预留 Wails SQLite）
+│   │   ├── repo.go                       # TaskRepo / SettingRepo 存储接口
+│   │   ├── migrate.go / migrate_test.go  # pressly/goose v3 嵌入式迁移执行器
 │   │   ├── mysql.go                      # MySQL 8.0 持久化实现
+│   │   ├── sqlite.go / sqlite_test.go    # 纯 Go 零 CGO modernc.org/sqlite (WAL) 实现
 │   │   └── memory.go                     # 内存实现（-Mock 本地开发模式）
 │   ├── biz/
 │   │   ├── task.go                       # Task 领域模型与状态定义
@@ -46,8 +53,8 @@ backend/
 | 分组 | 方法与路径 | 说明 |
 | --- | --- | --- |
 | **健康** | `GET /api/v1/health` | 后端、存储与双运行时连通性 |
-| **设置与能力** | `GET /api/v1/settings`、`PUT /api/v1/settings` | 主题、脱敏 `HF_TOKEN`、`HF_ENDPOINT`、默认输出路径 |
-| | `GET /api/v1/system/capabilities` | 聚合 CUDA 联合结果、模型可用性、`自带xml`/`适配转xml` 标签 |
+| **设置与能力** | `GET /api/v1/settings`、`PUT /api/v1/settings` | 主题、语言（`locale`）、脱敏 `HF_TOKEN`、`HF_ENDPOINT`、默认输出路径 |
+| | `GET /api/v1/system/capabilities` | 聚合 CUDA 联合结果、模型可用性、`自带xml`/`适配转xml` 与结构化 i18n key |
 | | `POST /api/v1/system/cuda/probe` | 主动触发 `nvidia-smi` + PyTorch CUDA 联合探测 |
 | **权重管理** | `GET /api/v1/models/weights` | 查询全部 7 个权重条目状态与磁盘体积 |
 | | `POST /api/v1/models/weights/{id}/download` | 启动单个权重下载（支持 `hf-mirror` / `hf`） |
@@ -70,8 +77,12 @@ backend/
 ## 常用命令
 
 ```powershell
-# 运行全部 Go 单元测试（当前 30 用例）
+# 运行全部 Go 单元测试（当前 34 用例）
 go test -v ./...
+
+# 数据库迁移 CLI（MySQL / SQLite）
+go run ./cmd/migrate -mode mysql status
+go run ./cmd/migrate -mode sqlite up
 
 # 本地内存 Mock 模式启动（无需 MySQL 容器）
 $env:STORAGE_MODE = "memory"

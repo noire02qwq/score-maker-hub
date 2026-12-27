@@ -1,6 +1,6 @@
 # Frontend · Score Maker Hub 前端工作台
 
-基于 **Vite 6 + TypeScript 5.7 + Vue 3.5 + Naive UI 2.41 + Pinia 3.0 + Vue Router** 构建的桌面级单页应用，包管理器统一使用 **`pnpm`**。
+基于 **Vite 6 + TypeScript 5.7 + Vue 3.5 + Naive UI 2.41 + Pinia 3.0 + Vue Router + `vue-i18n`** 构建的桌面级单页应用，包管理器统一使用 **`pnpm`**。
 
 > 返回总览：[项目总 README](../README.md) · 版本链规格：[docs/specs/README.md](../docs/specs/README.md) · 架构边界：[docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)
 
@@ -12,7 +12,11 @@ frontend/
 │   └── favicon.svg                       # Nord Lead 合成器 + 高音谱号品牌图标
 ├── src/
 │   ├── api/
-│   │   └── client.ts                     # 统一 REST / SSE / Wails 地址注入与目录选择器接口
+│   │   └── client.ts                     # 统一 REST / SSE / Wails 桌面桥接（目录、文件管理器、诊断与修复）
+│   ├── i18n/
+│   │   ├── index.ts                      # vue-i18n 初始化、normalizeLocale 与 setAppLocale
+│   │   ├── i18n.spec.ts                  # zh-CN / en-US 键集完整性单测
+│   │   └── locales/                      # zh-CN.ts / en-US.ts 完整双语词条（含 #user-guide）
 │   ├── assets/
 │   │   └── loading-animation.gif         # 工作区加载蒙版动图
 │   ├── components/
@@ -71,7 +75,7 @@ frontend/
   - `nord-stage`（浅色默认）：Nord Stage 4 红白灰（`#C8102E` 主色 / 红底白字页眉 / 哑光灰底 `#D4D8E0` 与卡片 `#EAECEF`）。
   - `yamaha-montage`（深色）：Yamaha Montage M8x 黑蓝白（`#2998FF` 主色 / 蓝调渐变页眉 `#0B3B75 → #1D75CC` / 曜石黑底 `#0B0D11`）。
   - 同时支持 `system`（跟随系统）并兼容历史值 `light`/`dark`。
-- **中文排版**：全站采用 `@fontsource/lxgw-wenkai` 本地打包的**霞鹜文楷**；`sivan/heti` 的 `.heti.smh-prose` 仅作用于说明正文容器，绝不包裹 Naive UI 交互控件。
+- **中文排版与国际化**：全站采用 `@fontsource/lxgw-wenkai` 本地打包的**霞鹜文楷**；`sivan/heti` 的 `.heti.smh-prose` 仅在 `zh-CN` 下作用于说明正文容器，`en-US` 自动降级为西文排版，绝不包裹 Naive UI 交互控件。`App.vue` 同步联动 Naive UI `locale` 与 `date-locale`。
 - **自适应单屏与过渡**：除设置页全局下拉滚动外，其余页面均遵循桌面端单屏自适应（`flex: 1 1 0; min-height: 0`）；接入 `NLoadingBarProvider`、页面淡入、制作 Tab 方向滑动、文件切换淡入与管理列表 `TransitionGroup`。
 - **防旧任务闪现**：`studio.loadTask(id)` 在请求发出前同步置位 `taskLoading = true` 并清理旧任务，配合 `loadSeq` 序号守卫与 `WorkspaceLoadingOverlay`。
 
@@ -84,7 +88,7 @@ pnpm install --store-dir ..\.cache\pnpm-store
 # 启动本地开发服务器（默认 http://localhost:5175）
 pnpm run dev
 
-# 运行 Vitest 单元测试（当前 5 文件 / 18 用例）
+# 运行 Vitest 单元测试（当前 6 文件 / 21 用例）
 pnpm test
 
 # 类型检查与生产构建

@@ -8,9 +8,9 @@
 
 | 文档 | 内容概要 | 适合读者 |
 | --- | --- | --- |
-| [specs/README.md](./specs/README.md) | **版本链规格目录**（按版本记录改动：[0-1-0.md](./specs/0-1-0.md) 基线、[0-2-0.md](./specs/0-2-0.md) 增量待评审），与 `openspec/specs/` 构成双轨体系 | 所有人 |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | 系统拓扑、前后端分层、Python 最小职责红线、共享非推理制谱模块与 Wails 演进 | 开发者 / 架构师 |
-| [DEPLOYMENT.md](./DEPLOYMENT.md) | Docker 5 容器部署、端口表、GPU 自动探测、单服务重建与常见故障排查 | 运维 / 使用者 |
+| [specs/README.md](./specs/README.md) | **版本链规格目录**（按版本记录改动：[0-1-0.md](./specs/0-1-0.md) 基线、[0-2-0.md](./specs/0-2-0.md) 已合入 `dev`），与 `openspec/specs/` 构成双轨体系 | 所有人 |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | 系统拓扑（Docker + Wails 桌面）、分层边界、Python 最小职责红线与 `smh-setup` 安装引导架构 | 开发者 / 架构师 |
+| [DEPLOYMENT.md](./DEPLOYMENT.md) | Docker 5 容器部署、双端运维脚本、Wails 桌面跨平台打包与常见故障排查 | 运维 / 使用者 |
 | [MODELS.md](./MODELS.md) | 7 个权重目录约定、HF Token 获取与分仓库许可、ModelScope 镜像、完整产物说明 | 使用者 |
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | 环境红线、TDD 红-绿-重构、测试命令、原子提交与 Git 分支协作规范 | 贡献者 |
 
