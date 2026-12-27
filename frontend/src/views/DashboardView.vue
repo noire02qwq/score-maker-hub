@@ -54,17 +54,17 @@ onBeforeUnmount(() => {
 
     <NGrid :cols="3" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
       <NGi span="3 m:1">
-        <NCard hoverable @click="router.push({ name: 'manage', query: { tab: 'draft' } })">
+        <NCard class="smh-stat-card" hoverable @click="router.push({ name: 'manage', query: { tab: 'draft' } })">
           <NStatistic label="配置中" :value="tasksStore.counts.draft" />
         </NCard>
       </NGi>
       <NGi span="3 m:1">
-        <NCard hoverable @click="router.push({ name: 'manage', query: { tab: 'queue' } })">
+        <NCard class="smh-stat-card" hoverable @click="router.push({ name: 'manage', query: { tab: 'queue' } })">
           <NStatistic label="排队运行中" :value="tasksStore.counts.queue" />
         </NCard>
       </NGi>
       <NGi span="3 m:1">
-        <NCard hoverable @click="router.push({ name: 'manage', query: { tab: 'completed' } })">
+        <NCard class="smh-stat-card" hoverable @click="router.push({ name: 'manage', query: { tab: 'completed' } })">
           <NStatistic label="已完成" :value="tasksStore.counts.completed" />
         </NCard>
       </NGi>
@@ -175,6 +175,20 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.smh-hero {
+  background: var(--smh-hero-bg);
+  border-left: 5px solid var(--smh-primary);
+}
+
+.smh-stat-card {
+  border-top: 3px solid var(--smh-border);
+  transition: border-color 0.15s ease;
+}
+
+.smh-stat-card:hover {
+  border-top-color: var(--smh-primary);
+}
+
 .smh-hero-inner {
   display: flex;
   align-items: center;

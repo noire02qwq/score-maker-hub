@@ -25,8 +25,10 @@ describe('theme store (nord-stage / yamaha-montage)', () => {
     expect(store.resolved).toBe('nord-stage')
     expect(store.isDark).toBe(false)
     expect(store.themeOverrides.common?.primaryColor).toBe('#C8102E')
-    expect(store.themeOverrides.common?.bodyColor).toBe('#F5F5F4')
-    expect(store.themeOverrides.common?.cardColor).toBe('#FFFFFF')
+    expect(store.themeOverrides.common?.bodyColor).toBe('#D9DCE2')
+    expect(store.themeOverrides.common?.cardColor).toBe('#EBEDF2')
+    expect(store.themeOverrides.Layout?.siderColor).toBe('#B5122B')
+    expect(store.themeOverrides.Layout?.headerColor).toBe('#E2E5EC')
     expect(store.themeOverrides.common?.fontFamily).toContain('LXGW WenKai')
   })
 

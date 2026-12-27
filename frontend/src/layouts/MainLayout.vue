@@ -132,7 +132,7 @@ onMounted(() => {
           <NTag :type="backendOnline ? 'success' : 'warning'" size="small" round>
             {{ backendOnline ? `后端在线 · ${health?.storage.mode || 'mysql'}` : '后端未连接' }}
           </NTag>
-          <NTag size="small" round :bordered="false">
+          <NTag size="small" round :bordered="false" :type="themeStore.isDark ? 'info' : 'error'">
             {{ themeStore.resolved === 'yamaha-montage' ? 'Yamaha Montage M8x' : 'Nord Stage 4' }}
           </NTag>
           <NButton
@@ -163,12 +163,14 @@ onMounted(() => {
 .smh-sider {
   display: flex;
   flex-direction: column;
+  background: var(--smh-sider-bg);
 }
 
 .smh-sider :deep(.n-layout-sider-scroll-container) {
   display: flex;
   flex-direction: column;
   height: 100%;
+  background: transparent;
 }
 
 .smh-brand {
@@ -178,14 +180,14 @@ onMounted(() => {
   justify-content: center;
   gap: 10px;
   cursor: pointer;
-  border-bottom: 1px solid var(--smh-border);
+  border-bottom: 1px solid var(--smh-sider-border);
   font-weight: 700;
-  color: var(--smh-primary);
+  color: var(--smh-sider-text);
 }
 
 .smh-brand-mark {
   font-size: 22px;
-  color: var(--smh-accent);
+  color: var(--smh-sider-mark);
 }
 
 .smh-brand-text {
@@ -197,7 +199,11 @@ onMounted(() => {
 .smh-sider-footer {
   margin-top: auto;
   padding: 10px;
-  border-top: 1px solid var(--smh-border);
+  border-top: 1px solid var(--smh-sider-border);
+}
+
+.smh-sider-footer :deep(.n-button) {
+  color: var(--smh-sider-text);
 }
 
 .smh-header {
@@ -206,6 +212,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  background: var(--smh-header-bg);
+  border-top: 3px solid var(--smh-header-accent);
 }
 
 .smh-header-title {

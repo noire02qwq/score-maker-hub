@@ -267,8 +267,8 @@ onBeforeUnmount(() => {
         <NSpace :size="16" align="center">
           <span class="smh-swatch-group">
             <span class="smh-swatch" style="background: #c8102e" />
-            <span class="smh-swatch" style="background: #ffffff; border: 1px solid #d8d8dc" />
-            <span class="smh-swatch" style="background: #52525b" />
+            <span class="smh-swatch" style="background: #d9dce2; border: 1px solid #9ea4b0" />
+            <span class="smh-swatch" style="background: #4b505c" />
             <span class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted)">nord-stage</span>
           </span>
           <span class="smh-swatch-group">
