@@ -146,10 +146,21 @@ func checkDirWritable(dir string) bool {
 	return true
 }
 
+func (a *API) loadEffectiveLocale(ctx context.Context) string {
+	locale := biz.LocaleZhCN
+	if kv, err := a.settings.GetAll(ctx); err == nil {
+		if v := kv[biz.SettingLocale]; v != "" {
+			locale = biz.NormalizeLocale(v)
+		}
+	}
+	return locale
+}
+
 func (a *API) buildSettingsPayload(ctx context.Context) map[string]any {
 	theme, hfToken, hfEndpoint, defaultOut := a.loadEffectiveSettings(ctx)
 	return map[string]any{
 		"theme":               theme,
+		"locale":              a.loadEffectiveLocale(ctx),
 		"hf_token_configured": hfToken != "",
 		"hf_token_masked":     biz.MaskSecret(hfToken),
 		"hf_endpoint":         hfEndpoint,
@@ -168,6 +179,7 @@ func (a *API) handleGetSettings(ctx khttp.Context) error {
 
 type updateSettingsRequest struct {
 	Theme            *string `json:"theme"`
+	Locale           *string `json:"locale"`
 	HFToken          *string `json:"hf_token"`
 	ClearHFToken     bool    `json:"clear_hf_token"`
 	HFEndpoint       *string `json:"hf_endpoint"`
@@ -184,6 +196,11 @@ func (a *API) handleUpdateSettings(ctx khttp.Context) error {
 	}
 	if req.Theme != nil {
 		if err := a.settings.Set(rctx, biz.SettingTheme, biz.NormalizeTheme(*req.Theme)); err != nil {
+			return writeJSON(ctx, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		}
+	}
+	if req.Locale != nil {
+		if err := a.settings.Set(rctx, biz.SettingLocale, biz.NormalizeLocale(*req.Locale)); err != nil {
 			return writeJSON(ctx, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		}
 	}

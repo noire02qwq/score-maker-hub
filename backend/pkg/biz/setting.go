@@ -4,9 +4,15 @@ import "strings"
 
 const (
 	SettingTheme            = "theme"
+	SettingLocale           = "locale"
 	SettingHFToken          = "hf_token"
 	SettingHFEndpoint       = "hf_endpoint"
 	SettingDefaultOutputDir = "default_output_dir"
+)
+
+const (
+	LocaleZhCN = "zh-CN"
+	LocaleEnUS = "en-US"
 )
 
 const (
@@ -17,10 +23,19 @@ const (
 
 type AppSettings struct {
 	Theme             string `json:"theme"`
+	Locale            string `json:"locale"`
 	HFTokenConfigured bool   `json:"hf_token_configured"`
 	HFTokenMasked     string `json:"hf_token_masked"`
 	HFEndpoint        string `json:"hf_endpoint"`
 	DefaultOutputDir  string `json:"default_output_dir"`
+}
+
+func NormalizeLocale(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if strings.HasPrefix(s, "en") {
+		return LocaleEnUS
+	}
+	return LocaleZhCN
 }
 
 func NormalizeTheme(raw string) string {

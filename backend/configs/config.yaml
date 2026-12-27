@@ -3,6 +3,7 @@ server:
 storage:
   mode: "mysql"
   mysql_dsn: "smh:score_maker_dev@tcp(127.0.0.1:24306)/score_maker_hub?charset=utf8mb4&parseTime=True&loc=Local"
+  sqlite_path: "./data/score_maker_hub.db"
 paths:
   data_dir: "/data"
   uploads_dir: "/data/uploads"

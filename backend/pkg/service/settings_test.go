@@ -52,12 +52,15 @@ func TestSettingsGetPutAndCapabilitiesGate(t *testing.T) {
 	if initial["theme"] != "nord-stage" {
 		t.Fatalf("expected default theme nord-stage, got %v", initial["theme"])
 	}
+	if initial["locale"] != "zh-CN" {
+		t.Fatalf("expected default locale zh-CN, got %v", initial["locale"])
+	}
 	if initial["hf_token_configured"] != false {
 		t.Fatalf("expected hf_token_configured=false, got %v", initial["hf_token_configured"])
 	}
 
-	// 2. PUT update theme (legacy 'dark' -> 'yamaha-montage') and hf_token
-	body := `{"theme":"dark","hf_token":"hf_1234567890abcd","hf_endpoint":"https://huggingface.co"}`
+	// 2. PUT update theme (legacy 'dark' -> 'yamaha-montage'), locale, and hf_token
+	body := `{"theme":"dark","locale":"en-US","hf_token":"hf_1234567890abcd","hf_endpoint":"https://huggingface.co"}`
 	req = httptest.NewRequest(http.MethodPut, "/api/v1/settings", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec = httptest.NewRecorder()
@@ -73,6 +76,9 @@ func TestSettingsGetPutAndCapabilitiesGate(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &updated)
 	if updated["theme"] != "yamaha-montage" {
 		t.Fatalf("expected normalized theme yamaha-montage, got %v", updated["theme"])
+	}
+	if updated["locale"] != "en-US" {
+		t.Fatalf("expected locale en-US, got %v", updated["locale"])
 	}
 	if updated["hf_token_configured"] != true {
 		t.Fatalf("expected hf_token_configured=true")
