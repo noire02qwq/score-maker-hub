@@ -1,15 +1,12 @@
+FROM python:3.11-slim
+
 ARG DEVICE=cpu
-
-FROM python:3.11-slim AS base-cpu
-ENV DEVICE=cpu
-
-FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime AS base-cuda
-ENV DEVICE=cuda
-
-FROM base-${DEVICE} AS final
 ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128
 
-ENV PYTHONUNBUFFERED=1 \
+ENV DEVICE=${DEVICE} \
+    TORCH_INDEX=${TORCH_INDEX} \
+    PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_CACHE_DIR=/tmp/uv-cache \
