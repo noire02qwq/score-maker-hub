@@ -19,28 +19,40 @@ export const useTasksStore = defineStore('tasks', () => {
   const tasks = ref<Task[]>([])
   const activeTab = ref<TaskTab>('all')
   const loading = ref(false)
+  const dashboardLoading = ref(false)
   const error = ref<string | null>(null)
 
   let pollTimer: number | null = null
 
   const hasActiveQueue = computed(() => counts.value.queue > 0)
 
-  async function loadDashboard() {
-    error.value = null
-    const data = await fetchDashboard()
-    dashboard.value = data
-    counts.value = data.counts
-    if (data.counts.queue > 0) {
-      startPolling()
-    } else {
-      stopPolling()
+  async function loadDashboard(silent = false) {
+    if (!silent && !dashboard.value) {
+      dashboardLoading.value = true
     }
-    return data
+    error.value = null
+    try {
+      const data = await fetchDashboard()
+      dashboard.value = data
+      counts.value = data.counts
+      if (data.counts.queue > 0) {
+        startPolling()
+      } else {
+        stopPolling()
+      }
+      return data
+    } finally {
+      if (!silent) {
+        dashboardLoading.value = false
+      }
+    }
   }
 
-  async function loadTasks(tab: TaskTab = activeTab.value) {
+  async function loadTasks(tab: TaskTab = activeTab.value, silent = false) {
     activeTab.value = tab
-    loading.value = true
+    if (!silent) {
+      loading.value = true
+    }
     error.value = null
     try {
       const resp = await fetchTasks(tab)
@@ -53,7 +65,9 @@ export const useTasksStore = defineStore('tasks', () => {
       }
       return resp
     } finally {
-      loading.value = false
+      if (!silent) {
+        loading.value = false
+      }
     }
   }
 
@@ -84,7 +98,7 @@ export const useTasksStore = defineStore('tasks', () => {
   function startPolling() {
     if (pollTimer !== null || typeof window === 'undefined') return
     pollTimer = window.setInterval(() => {
-      void Promise.all([loadTasks(activeTab.value), loadDashboard()]).catch(() => {
+      void Promise.all([loadTasks(activeTab.value, true), loadDashboard(true)]).catch(() => {
         stopPolling()
       })
     }, 1500)
@@ -103,6 +117,7 @@ export const useTasksStore = defineStore('tasks', () => {
     tasks,
     activeTab,
     loading,
+    dashboardLoading,
     error,
     hasActiveQueue,
     loadDashboard,

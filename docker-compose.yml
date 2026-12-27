@@ -94,9 +94,11 @@ services:
       context: .
       dockerfile: runtimes/band/Dockerfile
       args:
+        DEVICE: ${RUNTIME_BUILD_DEVICE:-cpu}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
-        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cu128}
+        TORCH_INDEX: ${TORCH_INDEX:-}
     image: score-maker-hub-runtime-band
+    shm_size: "2gb"
     ports:
       - "${RUNTIME_BAND_PORT:-24201}:8201"
     environment:
@@ -108,6 +110,7 @@ services:
       HF_TOKEN: ${HF_TOKEN:-}
       HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
       DEVICE: ${RUNTIME_DEVICE:-auto}
+      PYTORCH_CUDA_ALLOC_CONF: ${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
     volumes:
       - ${HOST_UPLOADS_ROOT:-./data/uploads}:/data/uploads:ro
       - ${HOST_OUTPUT_ROOT:-./data/outputs}:/data/outputs
@@ -120,9 +123,11 @@ services:
       context: .
       dockerfile: runtimes/piano/Dockerfile
       args:
-        DEVICE: cpu
+        DEVICE: ${RUNTIME_BUILD_DEVICE:-cpu}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        TORCH_INDEX: ${TORCH_INDEX:-}
     image: score-maker-hub-runtime-piano
+    shm_size: "2gb"
     ports:
       - "${RUNTIME_PIANO_PORT:-24202}:8202"
     environment:
@@ -134,6 +139,7 @@ services:
       HF_TOKEN: ${HF_TOKEN:-}
       HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
       DEVICE: ${RUNTIME_DEVICE:-auto}
+      PYTORCH_CUDA_ALLOC_CONF: ${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
     volumes:
       - ${HOST_UPLOADS_ROOT:-./data/uploads}:/data/uploads:ro
       - ${HOST_OUTPUT_ROOT:-./data/outputs}:/data/outputs

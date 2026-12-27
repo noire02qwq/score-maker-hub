@@ -28,14 +28,24 @@ type API struct {
 }
 
 func NewAPI(cfg *conf.Config, tasks data.TaskRepo, settings data.SettingRepo, runners *runner.Client) *API {
-	return &API{
-		cfg:       cfg,
-		tasks:     tasks,
-		settings:  settings,
-		runners:   runners,
-		weights:   biz.NewWeightsManager(cfg.Paths.ModelsDir, nil, nil),
-		scheduler: biz.NewScheduler(tasks, &biz.MockExecutor{StepDelay: 250 * time.Millisecond}, cfg.Paths.OutputsDir),
+	api := &API{
+		cfg:      cfg,
+		tasks:    tasks,
+		settings: settings,
+		runners:  runners,
+		weights:  biz.NewWeightsManager(cfg.Paths.ModelsDir, nil, nil),
 	}
+	var exec biz.TaskExecutor
+	if tasks.Mode() == "memory" || os.Getenv("USE_MOCK_EXECUTOR") == "1" {
+		exec = &biz.MockExecutor{StepDelay: 250 * time.Millisecond}
+	} else {
+		exec = runner.NewRuntimeExecutor(cfg.Runtimes.BandURL, cfg.Runtimes.PianoURL, func(ctx context.Context) (string, string) {
+			_, tok, ep, _ := api.loadEffectiveSettings(ctx)
+			return tok, ep
+		})
+	}
+	api.scheduler = biz.NewScheduler(tasks, exec, cfg.Paths.OutputsDir)
+	return api
 }
 
 func (a *API) Scheduler() *biz.Scheduler {
@@ -66,6 +76,8 @@ func (a *API) Register(srv *khttp.Server) {
 	r.GET("/tasks/{id}/artifacts/tree", a.handleArtifactTree)
 	r.GET("/tasks/{id}/artifacts/file", a.handleArtifactFile)
 	r.GET("/tasks/{id}/artifacts/zip", a.handleArtifactZip)
+	r.GET("/fs/dirs", a.handleListDirs)
+	r.POST("/fs/mkdir", a.handleCreateDir)
 	r.PUT("/queue/reorder", a.handleReorderQueue)
 }
 
@@ -214,7 +226,11 @@ func (a *API) jointCudaProbe(ctx context.Context) (runner.CudaProbe, runner.Capa
 	pianoCaps := a.runners.PianoCapabilities(ctx)
 
 	var torch *runner.CudaSide
-	if bandCaps.Reachable && bandCaps.Cuda.Torch != nil {
+	if bandCaps.Reachable && bandCaps.Cuda.Torch != nil && bandCaps.Cuda.Torch.Available {
+		torch = bandCaps.Cuda.Torch
+	} else if pianoCaps.Reachable && pianoCaps.Cuda.Torch != nil && pianoCaps.Cuda.Torch.Available {
+		torch = pianoCaps.Cuda.Torch
+	} else if bandCaps.Reachable && bandCaps.Cuda.Torch != nil {
 		torch = bandCaps.Cuda.Torch
 	} else if pianoCaps.Reachable && pianoCaps.Cuda.Torch != nil {
 		torch = pianoCaps.Cuda.Torch

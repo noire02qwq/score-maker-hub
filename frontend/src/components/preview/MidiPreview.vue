@@ -37,7 +37,9 @@ const props = defineProps<{
 }>()
 
 const themeStore = useThemeStore()
+const canvasWrapRef = ref<HTMLDivElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
+let resizeObserver: ResizeObserver | null = null
 const loading = ref(false)
 const error = ref('')
 const duration = ref(0)
@@ -197,11 +199,19 @@ const range = computed(() => {
 
 function draw() {
   const canvas = canvasRef.value
-  if (!canvas) return
+  const wrap = canvasWrapRef.value
+  if (!canvas || !wrap) return
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  const W = canvas.width
-  const H = canvas.height
+  const rect = wrap.getBoundingClientRect()
+  const W = Math.max(120, Math.floor(rect.width))
+  const H = Math.max(120, Math.floor(rect.height))
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  if (canvas.width !== Math.floor(W * dpr) || canvas.height !== Math.floor(H * dpr)) {
+    canvas.width = Math.floor(W * dpr)
+    canvas.height = Math.floor(H * dpr)
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   const isDark = themeStore.isDark
 
   ctx.clearRect(0, 0, W, H)
@@ -252,12 +262,12 @@ function handleCanvasMove(ev: MouseEvent) {
   const canvas = canvasRef.value
   if (!canvas || notes.value.length === 0) return
   const rect = canvas.getBoundingClientRect()
-  const x = ((ev.clientX - rect.left) / rect.width) * canvas.width
-  const y = ((ev.clientY - rect.top) / rect.height) * canvas.height
+  const x = ev.clientX - rect.left
+  const y = ev.clientY - rect.top
   const { minPitch, maxPitch, end } = range.value
-  const rowH = canvas.height / Math.max(1, maxPitch - minPitch + 1)
+  const rowH = rect.height / Math.max(1, maxPitch - minPitch + 1)
   const pitch = Math.round(maxPitch - y / rowH)
-  const t = (x / canvas.width) * end
+  const t = (x / rect.width) * end
   hovered.value = notes.value.find((n) => n.midi === pitch && t >= n.time && t <= n.time + n.duration) ?? null
   canvas.style.cursor = hovered.value ? 'pointer' : 'default'
 }
@@ -314,8 +324,16 @@ async function loadMidi() {
 
 watch(() => props.url, loadMidi)
 watch(() => themeStore.isDark, draw)
-onMounted(loadMidi)
+onMounted(() => {
+  void loadMidi()
+  if (canvasWrapRef.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => draw())
+    resizeObserver.observe(canvasWrapRef.value)
+  }
+})
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
   stopAudioNodes()
   if (audioCtx) {
     void audioCtx.close()
@@ -325,8 +343,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <NSpace vertical :size="12">
-    <NSpace align="center" justify="space-between" wrap>
+  <div class="smh-midi-fit">
+    <NSpace align="center" justify="space-between" wrap style="flex: 0 0 auto">
       <NSpace align="center" :size="8">
         <NButton type="primary" size="small" :disabled="notes.length === 0" @click="togglePlay">
           <template #icon>
@@ -357,24 +375,25 @@ onBeforeUnmount(() => {
       :max="Math.max(duration, 0.5)"
       :step="0.05"
       :tooltip="false"
+      style="flex: 0 0 auto"
       @update:value="handleSeek"
     />
 
-    <NAlert v-if="error" type="error" :bordered="false">{{ error }}</NAlert>
+    <NAlert v-if="error" type="error" :bordered="false" style="flex: 0 0 auto">{{ error }}</NAlert>
 
-    <NSpin :show="loading">
-      <canvas
-        ref="canvasRef"
-        width="1000"
-        height="260"
-        class="smh-roll-canvas"
-        @mousemove="handleCanvasMove"
-        @mouseleave="hovered = null"
-        @click="handleCanvasClick"
-      />
+    <NSpin :show="loading" class="smh-roll-spin">
+      <div ref="canvasWrapRef" class="smh-roll-wrap">
+        <canvas
+          ref="canvasRef"
+          class="smh-roll-canvas"
+          @mousemove="handleCanvasMove"
+          @mouseleave="hovered = null"
+          @click="handleCanvasClick"
+        />
+      </div>
     </NSpin>
 
-    <NSpace v-if="tracks.length > 0" :size="12" wrap align="center">
+    <NSpace v-if="tracks.length > 0" :size="12" wrap align="center" style="flex: 0 0 auto">
       <span style="font-size: 12px; color: var(--smh-text-muted)">分轨开关（点击卷帘音符可单音试听）：</span>
       <NCheckbox
         v-for="tr in tracks"
@@ -391,16 +410,51 @@ onBeforeUnmount(() => {
         {{ tr.name }} ({{ tr.noteCount }})
       </NCheckbox>
     </NSpace>
-  </NSpace>
+  </div>
 </template>
 
 <style scoped>
-.smh-roll-canvas {
+.smh-midi-fit {
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.smh-roll-spin {
+  flex: 1 1 0;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-roll-spin :deep(.n-spin-container),
+.smh-roll-spin :deep(.n-spin-content) {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-roll-wrap {
+  flex: 1 1 0;
+  min-height: 140px;
   width: 100%;
-  height: 260px;
-  display: block;
+  overflow: hidden;
   border-radius: 8px;
   border: 1px solid var(--smh-border);
+}
+
+.smh-roll-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .smh-track-dot {

@@ -110,6 +110,37 @@ function Invoke-Deps {
     Write-Host "项目基础依赖已就绪。各模型重量级 Python 环境推荐通过 Docker 运行或按需在 runtimes/ 内用 uv 同步。" -ForegroundColor Green
 }
 
+function Resolve-DockerGpuMode {
+    param(
+        [switch]$ForceGpu,
+        [switch]$ForceCpu
+    )
+    if ($ForceCpu) {
+        Write-Host "已指定 -CpuOnly，将构建/启动纯 CPU 运行时镜像。" -ForegroundColor Cyan
+        return $false
+    }
+    if ($ForceGpu) {
+        $hostCuda = Get-HostCuda
+        if (-not $hostCuda.Available) {
+            throw "已指定 -Gpu 但本机 CUDA 不可用：$($hostCuda.Reason)"
+        }
+        Write-Host (Format-HostCuda $hostCuda) -ForegroundColor Green
+        Write-Host "校验 Docker GPU 透传..." -ForegroundColor Cyan
+        if (-not (Test-DockerGpu)) {
+            throw "Docker 无法访问 GPU，请检查 NVIDIA Container Toolkit 与 WSL2 配置。"
+        }
+        return $true
+    }
+    # 自动探测：有 GPU 且 Docker 支持透传时自动启用 CUDA，否则自动回退 CPU
+    $hostCuda = Get-HostCuda
+    if ($hostCuda.Available -and (Test-DockerGpu)) {
+        Write-Host "$(Format-HostCuda $hostCuda)（自动启用 Docker GPU/CUDA 构建与透传）" -ForegroundColor Green
+        return $true
+    }
+    Write-Host "未检测到可用的 Docker GPU 透传，自动使用 CPU 版 PyTorch 构建/启动。" -ForegroundColor Yellow
+    return $false
+}
+
 function Invoke-Up {
     Use-ProjectCaches
     Import-ProjectEnv
@@ -124,19 +155,7 @@ function Invoke-Up {
         if (-not (Test-DockerEngine)) {
             throw "Docker 引擎未启动，请先启动 Docker Desktop 或使用 -Mode local -Mock"
         }
-        $useGpu = $false
-        if ($Gpu) {
-            $hostCuda = Get-HostCuda
-            if (-not $hostCuda.Available) {
-                throw "已指定 -Gpu 但本机 CUDA 不可用：$($hostCuda.Reason)"
-            }
-            Write-Host (Format-HostCuda $hostCuda) -ForegroundColor Green
-            Write-Host "校验 Docker GPU 透传..." -ForegroundColor Cyan
-            if (-not (Test-DockerGpu)) {
-                throw "Docker 无法访问 GPU，请检查 NVIDIA Container Toolkit 与 WSL2 配置。"
-            }
-            $useGpu = $true
-        }
+        $useGpu = Resolve-DockerGpuMode -ForceGpu:$Gpu -ForceCpu:$CpuOnly
         $upArgs = @("up", "-d")
         if ($Build) { $upArgs += "--build" }
         Invoke-ProjectCompose -ComposeSubArgs $upArgs -Gpu:$useGpu
@@ -231,7 +250,7 @@ switch ($Command) {
         }
     }
     "build" {
-        $useGpu = $Gpu -and -not $CpuOnly
+        $useGpu = Resolve-DockerGpuMode -ForceGpu:$Gpu -ForceCpu:$CpuOnly
         Invoke-ProjectCompose -ComposeSubArgs @("build") -Gpu:$useGpu
     }
     "up" { Invoke-Up }

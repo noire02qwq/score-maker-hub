@@ -35,3 +35,15 @@ powershell -File scripts\services.ps1 weights muscriptor-small
 ```
 
 > 若你本机 `E:\duet-gui\models\DuET` 或 `E:\muscriptor-gui\data\models` 已有缓存权重，脚本会自动提示并优先复用，避免重复下载。
+
+## 4. 各模型完整产物与 MusicXML 说明
+
+工作台保证所有 5 个模型在成功完成后至少输出一份可读的 `score.musicxml`：
+
+- **自带xml（置顶显示）**：
+  - **DuET**：原生输出 `score.musicxml`、`score.mid`、`performance.mid`、`review.json`、`notes.json`、`score.npz`、`frames.csv`、`report.json`（可选经 `runtime-band` MuseScore 4 渲染 `score.pdf`）。
+  - **MuScriptor**：输出 `transcription.mid`（听感）、`score.mid`（量化）、`notes.json`、`beat_grid.json`、`report.json`；优先调用官方 `muscriptor --format sheets` 生成 `score.musicxml`、`full_score.pdf` 与分谱/六线谱 PDF，无 MuseScore 4 时自动回退至内置多乐器 MusicXML 转换器。
+- **适配转xml（自动调用嫁接自 DuET 的非推理制谱模块）**：
+  - **Transkun**：`score.musicxml`、`transcription.mid`、`notes.json`、`report.json`。
+  - **ByteDance Piano**：`score.musicxml`、`transcription.mid`、`notes.json`、`pedals.json`、`report.json`。
+  - **Aria-AMT**：`score.musicxml`、`transcription.mid`、`notes.json`、`aria.log`、`transcribe.log`、`report.json`。

@@ -46,8 +46,8 @@ onMounted(renderScore)
 </script>
 
 <template>
-  <NSpace vertical :size="10">
-    <NSpace justify="space-between" align="center">
+  <div class="smh-musicxml-fit">
+    <NSpace justify="space-between" align="center" style="flex: 0 0 auto">
       <span class="smh-mono" style="font-size: 13px; font-weight: 600">{{ filename }}</span>
       <NSpace :size="6" align="center">
         <NButton size="small" secondary @click="zoom = Math.max(0.4, Number((zoom - 0.15).toFixed(2)))">
@@ -62,19 +62,50 @@ onMounted(renderScore)
       </NSpace>
     </NSpace>
 
-    <NAlert v-if="error" type="error" :bordered="false">{{ error }}</NAlert>
+    <NAlert v-if="error" type="error" :bordered="false" style="flex: 0 0 auto">{{ error }}</NAlert>
 
-    <NSpin :show="loading">
+    <NSpin :show="loading" class="smh-osmd-spin">
       <div class="smh-osmd-paper">
         <div ref="containerRef" />
       </div>
     </NSpin>
-  </NSpace>
+  </div>
 </template>
 
 <style scoped>
+.smh-musicxml-fit {
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.smh-osmd-spin {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-osmd-spin :deep(.n-spin-container),
+.smh-osmd-spin :deep(.n-spin-content) {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .smh-osmd-paper {
-  min-height: 280px;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
   padding: 16px;
   border-radius: 8px;
   border: 1px solid var(--smh-border);

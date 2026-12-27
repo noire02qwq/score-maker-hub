@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NSpace, NTag } from 'naive-ui'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { BeatGrid, TaskLiveNote } from '../../api/client'
 import { useThemeStore } from '../../stores/theme'
 
@@ -10,7 +10,10 @@ const props = defineProps<{
 }>()
 
 const themeStore = useThemeStore()
+const wrapRef = ref<HTMLDivElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
+
+let resizeObserver: ResizeObserver | null = null
 
 const INST_COLORS: Record<string, string> = {
   acoustic_grand_piano: '#C8102E',
@@ -36,16 +39,26 @@ const legendItems = computed(() => {
 
 function draw() {
   const canvas = canvasRef.value
-  if (!canvas) return
+  const wrap = wrapRef.value
+  if (!canvas || !wrap) return
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  const W = canvas.width
-  const H = canvas.height
+  const rect = wrap.getBoundingClientRect()
+  const W = Math.max(120, Math.floor(rect.width))
+  const H = Math.max(120, Math.floor(rect.height))
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+
+  if (canvas.width !== Math.floor(W * dpr) || canvas.height !== Math.floor(H * dpr)) {
+    canvas.width = Math.floor(W * dpr)
+    canvas.height = Math.floor(H * dpr)
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   const isDark = themeStore.isDark
 
   ctx.clearRect(0, 0, W, H)
-  ctx.fillStyle = isDark ? '#0B0D11' : '#F5F5F4'
+  ctx.fillStyle = isDark ? '#0B0D11' : '#DCE0E8'
   ctx.fillRect(0, 0, W, H)
 
   const minPitch = 28
@@ -57,7 +70,7 @@ function draw() {
   for (let p = minPitch; p <= maxPitch; p++) {
     const y = (maxPitch - p) * rowH
     const isBlack = [1, 3, 6, 8, 10].includes(p % 12)
-    ctx.fillStyle = isDark ? (isBlack ? '#0F131B' : '#131720') : isBlack ? '#EBEBEB' : '#FFFFFF'
+    ctx.fillStyle = isDark ? (isBlack ? '#0F131B' : '#131720') : isBlack ? '#DCE0E8' : '#EAECEF'
     ctx.fillRect(0, y, W, rowH)
     if (p % 12 === 0) {
       ctx.strokeStyle = isDark ? 'rgba(41,152,255,0.22)' : 'rgba(200,16,46,0.16)'
@@ -72,6 +85,7 @@ function draw() {
     ctx.fillStyle = isDark ? '#94A3B8' : '#52525B'
     ctx.font = '14px "LXGW WenKai", sans-serif'
     ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
     ctx.fillText('等待实时音符事件流入…', W / 2, H / 2)
     return
   }
@@ -90,12 +104,24 @@ function draw() {
 }
 
 watch([() => props.notes, () => themeStore.isDark], draw, { deep: true })
-onMounted(draw)
+
+onMounted(() => {
+  draw()
+  if (wrapRef.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => draw())
+    resizeObserver.observe(wrapRef.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
 </script>
 
 <template>
   <div class="smh-live-roll">
-    <NSpace justify="space-between" align="center" style="margin-bottom: 8px">
+    <NSpace justify="space-between" align="center" class="smh-live-header" wrap>
       <NSpace :size="8" align="center">
         <span style="font-weight: 700; font-size: 13px">实时音符块轨</span>
         <NTag size="tiny" :bordered="false" class="smh-mono">{{ notes.length }} notes</NTag>
@@ -103,30 +129,49 @@ onMounted(draw)
           BPM {{ beatGrid.bpm }} · {{ beatGrid.beats_per_bar || 4 }}/4
         </NTag>
       </NSpace>
-      <NSpace :size="8">
+      <NSpace :size="8" wrap>
         <span v-for="item in legendItems" :key="item.inst" class="smh-legend">
           <span class="smh-dot" :style="{ background: item.color }" />
           <span class="smh-mono">{{ item.inst }}</span>
         </span>
       </NSpace>
     </NSpace>
-    <canvas ref="canvasRef" width="1100" height="220" class="smh-canvas" />
+    <div ref="wrapRef" class="smh-canvas-wrap">
+      <canvas ref="canvasRef" class="smh-canvas" />
+    </div>
   </div>
 </template>
 
 <style scoped>
 .smh-live-roll {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   padding: 12px;
   border-radius: 10px;
   border: 1px solid var(--smh-border);
   background: var(--smh-surface);
+  overflow: hidden;
+}
+
+.smh-live-header {
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+}
+
+.smh-canvas-wrap {
+  flex: 1 1 0;
+  min-height: 140px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
 }
 
 .smh-canvas {
   width: 100%;
-  height: 220px;
+  height: 100%;
   display: block;
-  border-radius: 6px;
 }
 
 .smh-legend {

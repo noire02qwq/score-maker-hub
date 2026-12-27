@@ -5,8 +5,6 @@ import {
   NButton,
   NCard,
   NEmpty,
-  NGrid,
-  NGi,
   NIcon,
   NSpace,
   NSpin,
@@ -89,8 +87,8 @@ onMounted(loadTree)
 </script>
 
 <template>
-  <NSpace vertical :size="14">
-    <NSpace justify="space-between" align="center" wrap>
+  <div class="smh-preview-fit">
+    <NSpace justify="space-between" align="center" wrap class="smh-preview-toolbar">
       <NSpace :size="8" align="center">
         <NTag size="small" :bordered="false" class="smh-mono">{{ fileCount }} 个文件</NTag>
         <NTag size="small" :bordered="false" class="smh-mono">共 {{ formatFileSize(totalBytes) }}</NTag>
@@ -113,29 +111,27 @@ onMounted(loadTree)
       </NSpace>
     </NSpace>
 
-    <NAlert v-if="error" type="error" :bordered="false">{{ error }}</NAlert>
+    <NAlert v-if="error" type="error" :bordered="false" style="flex: 0 0 auto">{{ error }}</NAlert>
 
-    <NSpin :show="loading">
+    <NSpin :show="loading" class="smh-preview-spin">
       <NEmpty
         v-if="!loading && fileCount === 0"
         description="当前任务尚无产物文件，请先完成运行"
         style="padding: 40px 0"
       />
-      <NGrid v-else :cols="12" :x-gap="14" :y-gap="14" responsive="screen" item-responsive>
-        <NGi span="12 m:4">
-          <NCard size="small" title="产物文件树" style="height: 100%">
-            <NTree
-              block-line
-              default-expand-all
-              :data="treeOptions"
-              :selected-keys="selectedPath ? [selectedPath] : []"
-              @update:selected-keys="handleSelectKeys"
-            />
-          </NCard>
-        </NGi>
-        <NGi span="12 m:8">
-          <NCard size="small" title="产物预览">
-            <template v-if="selectedNode">
+      <div v-else class="smh-preview-split">
+        <NCard size="small" title="产物文件树" class="smh-preview-pane">
+          <NTree
+            block-line
+            default-expand-all
+            :data="treeOptions"
+            :selected-keys="selectedPath ? [selectedPath] : []"
+            @update:selected-keys="handleSelectKeys"
+          />
+        </NCard>
+        <NCard size="small" title="产物预览" class="smh-preview-pane">
+          <Transition name="smh-fade-fast" mode="out-in">
+            <div v-if="selectedNode" :key="selectedNode.path" class="smh-preview-content-wrap">
               <MidiPreview
                 v-if="selectedNode.kind === 'midi'"
                 :url="artifactFileUrl(taskId, selectedNode.path)"
@@ -165,11 +161,89 @@ onMounted(loadTree)
                 :filename="selectedNode.name"
                 :kind="selectedNode.kind"
               />
-            </template>
-            <NEmpty v-else description="请从左侧文件树选择一个产物文件" />
-          </NCard>
-        </NGi>
-      </NGrid>
+            </div>
+            <NEmpty v-else key="empty-preview" description="请从左侧文件树选择一个产物文件" />
+          </Transition>
+        </NCard>
+      </div>
     </NSpin>
-  </NSpace>
+  </div>
 </template>
+
+<style scoped>
+.smh-preview-fit {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.smh-preview-toolbar {
+  flex: 0 0 auto;
+}
+
+.smh-preview-spin {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-preview-spin :deep(.n-spin-container),
+.smh-preview-spin :deep(.n-spin-content) {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-preview-split {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+
+.smh-preview-pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.smh-preview-pane :deep(.n-card__content) {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.smh-preview-content-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .smh-preview-split {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow-y: auto;
+  }
+}
+</style>

@@ -20,16 +20,21 @@ import {
   NRadioGroup,
   NSelect,
   NSpace,
+  NSpin,
   NTag,
   useMessage,
   type DataTableColumns,
 } from 'naive-ui'
-import { h, onBeforeUnmount, onMounted, ref } from 'vue'
+import { h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import type { WeightStatus } from '../api/client'
+import DirectoryPickerInput from '../components/common/DirectoryPickerInput.vue'
+import AppPageHeader from '../components/layout/AppPageHeader.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useThemeStore, type ThemeMode } from '../stores/theme'
 
 const message = useMessage()
+const route = useRoute()
 const themeStore = useThemeStore()
 const settingsStore = useSettingsStore()
 
@@ -152,6 +157,13 @@ function jumpTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+async function scrollToHash(hash: string) {
+  const id = (hash || '').replace(/^#/, '')
+  if (!id) return
+  await nextTick()
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 const columns: DataTableColumns<WeightStatus> = [
   {
     title: '权重名称',
@@ -169,18 +181,25 @@ const columns: DataTableColumns<WeightStatus> = [
     minWidth: 200,
     render: (row) => {
       if (row.status === 'downloading') {
+        const expected = row.expected_bytes || row.estimated_mb * 1024 * 1024
+        const downloaded = row.downloaded_bytes ?? 0
+        const pct =
+          row.percent && row.percent > 0
+            ? row.percent
+            : expected > 0 && downloaded > 0
+              ? Math.min(99, Math.max(1, Math.round((downloaded / expected) * 100)))
+              : 0
         return h('div', { style: 'width: 100%' }, [
           h(NProgress, {
             type: 'line',
-            percentage: row.percent ?? 0,
+            percentage: pct,
             processing: true,
-            height: 14,
-            indicatorPlacement: 'inside',
+            height: 10,
           }),
           h(
             'div',
             { class: 'smh-mono', style: 'font-size: 11px; color: var(--smh-text-muted); margin-top: 2px' },
-            `${formatBytes(row.downloaded_bytes ?? 0)} / ${formatBytes(row.expected_bytes ?? row.estimated_mb * 1024 * 1024)}`,
+            `${formatBytes(downloaded)} / ${formatBytes(expected)}`,
           ),
         ])
       }
@@ -196,7 +215,26 @@ const columns: DataTableColumns<WeightStatus> = [
       if (row.status === 'error') {
         return h(NSpace, { size: 4, vertical: true }, () => [
           h(NTag, { type: 'error', size: 'small' }, { default: () => '下载失败' }),
-          h('span', { style: 'font-size: 11px; color: var(--smh-text-muted)' }, row.download_error || '请重试'),
+          h(
+            'span',
+            { style: 'font-size: 11px; color: var(--smh-text-muted); white-space: normal; word-break: break-word' },
+            row.download_error || '请重试',
+          ),
+          row.gate_page_url
+            ? h(
+                NButton,
+                {
+                  tag: 'a',
+                  href: row.gate_page_url,
+                  target: '_blank',
+                  size: 'tiny',
+                  quaternary: true,
+                  type: 'primary',
+                  style: 'align-self: flex-start; padding: 0',
+                },
+                { default: () => '前往同意许可' },
+              )
+            : null,
         ])
       }
       return h(NSpace, { size: 6, align: 'center' }, () => [
@@ -242,12 +280,20 @@ const columns: DataTableColumns<WeightStatus> = [
   },
 ]
 
+watch(
+  () => route.hash,
+  (h) => {
+    void scrollToHash(h)
+  },
+)
+
 onMounted(async () => {
   await settingsStore.loadAll()
   if (settingsStore.settings) {
     endpointInput.value = settingsStore.settings.hf_endpoint || 'https://hf-mirror.com'
     outputDirInput.value = settingsStore.settings.default_output_dir || '/data/outputs'
   }
+  await scrollToHash(route.hash)
 })
 
 onBeforeUnmount(() => {
@@ -256,7 +302,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <NSpace vertical :size="16">
+  <div class="smh-page-shell">
+    <AppPageHeader title="系统设置" />
+    <div class="smh-settings-scroll">
+      <NSpin :show="settingsStore.loading && !settingsStore.settings">
+      <NSpace vertical :size="16">
     <NCard id="theme" title="外观主题">
       <NSpace vertical :size="12">
         <NRadioGroup :value="themeStore.mode" @update:value="handleThemeChange">
@@ -267,8 +317,8 @@ onBeforeUnmount(() => {
         <NSpace :size="16" align="center">
           <span class="smh-swatch-group">
             <span class="smh-swatch" style="background: #c8102e" />
-            <span class="smh-swatch" style="background: #ffffff; border: 1px solid #d8d8dc" />
-            <span class="smh-swatch" style="background: #52525b" />
+            <span class="smh-swatch" style="background: #d9dce2; border: 1px solid #9ea4b0" />
+            <span class="smh-swatch" style="background: #4b505c" />
             <span class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted)">nord-stage</span>
           </span>
           <span class="smh-swatch-group">
@@ -337,13 +387,33 @@ onBeforeUnmount(() => {
           </NButton>
           <NButton
             tag="a"
+            href="https://huggingface.co/MuScriptor/muscriptor-small"
+            target="_blank"
+            quaternary
+            type="primary"
+          >
+            <template #icon><NIcon><OpenOutline /></NIcon></template>
+            同意 Small 许可
+          </NButton>
+          <NButton
+            tag="a"
+            href="https://huggingface.co/MuScriptor/muscriptor-medium"
+            target="_blank"
+            quaternary
+            type="primary"
+          >
+            <template #icon><NIcon><OpenOutline /></NIcon></template>
+            同意 Medium 许可
+          </NButton>
+          <NButton
+            tag="a"
             href="https://huggingface.co/MuScriptor/muscriptor-large"
             target="_blank"
             quaternary
             type="primary"
           >
             <template #icon><NIcon><OpenOutline /></NIcon></template>
-            前往同意 MuScriptor 许可
+            同意 Large 许可
           </NButton>
         </NSpace>
       </NSpace>
@@ -356,13 +426,13 @@ onBeforeUnmount(() => {
         </NTag>
       </template>
       <NSpace vertical :size="10">
-        <NSpace :size="10" style="width: 100%" :wrap="false">
-          <NInput
-            v-model:value="outputDirInput"
-            placeholder="/data/outputs"
-            class="smh-mono"
-            style="max-width: 480px"
-          />
+        <NSpace :size="10" style="width: 100%" :wrap="false" align="center">
+          <div style="flex: 1; max-width: 560px">
+            <DirectoryPickerInput
+              v-model="outputDirInput"
+              placeholder="/data/outputs"
+            />
+          </div>
           <NButton type="primary" :loading="savingPath" @click="handleSaveOutputDir">
             <template #icon><NIcon><SaveOutline /></NIcon></template>
             保存路径
@@ -474,7 +544,7 @@ onBeforeUnmount(() => {
       <template #header-extra>
         <NSpace :size="8" align="center">
           <NRadioGroup v-model:value="downloadSource" size="small">
-            <NRadioButton value="hf-mirror">hf-mirror 镜像</NRadioButton>
+            <NRadioButton value="hf-mirror">国内镜像 (ModelScope / hf-mirror)</NRadioButton>
             <NRadioButton value="hf">官方源</NRadioButton>
           </NRadioGroup>
           <NButton size="small" @click="settingsStore.refreshWeights()">
@@ -500,10 +570,147 @@ onBeforeUnmount(() => {
       </div>
       <NDataTable :columns="columns" :data="settingsStore.weights" :bordered="false" size="small" />
     </NCard>
-  </NSpace>
+
+    <NCard id="user-guide" title="详细使用说明">
+      <div class="heti smh-prose smh-guide-content">
+        <h3>一、快速上手流程（四步完成扒谱）</h3>
+        <ol>
+          <li>
+            <strong>准备环境与权重：</strong>在本页完成 CUDA 联合检测；如需使用 MuScriptor，先在 Hugging Face
+            分别为 Small / Medium / Large 同意模型许可并填入只读 Token；随后在「模型权重下载管理」中拉取所需权重。
+          </li>
+          <li>
+            <strong>新建与配置：</strong>从主页点击「开始制谱」进入制作工作台，在「配置」页选择模型并上传音频（DuET
+            额外支持演奏 <code>.mid/.midi</code>）。任务名称自动取自文件名（去后缀），输出目录留空则使用默认路径。
+          </li>
+          <li>
+            <strong>参数编写与排队运行：</strong>进入「编写」页按需调整模型参数（参数旁的 <code>?</code> 图标悬停可查看说明），点击「开始运行」后任务加入全局串行队列；即使离开页面或切换到其他任务配置，原任务仍会在后台持续运行。
+          </li>
+          <li>
+            <strong>预览与导出：</strong>完成后在「预览」页查看产物文件树，支持在线播放 MIDI（含钢琴卷帘与分轨开关）、浏览 MusicXML 五线谱、PDF 乐谱、音频与 JSON/CSV 数据，并支持在预览页或「任务管理」页一键导出成果 ZIP。
+          </li>
+        </ol>
+
+        <h3>二、五大模型对比与显存选型</h3>
+        <div class="smh-guide-table-wrap">
+          <table class="smh-guide-table">
+            <thead>
+              <tr>
+                <th>模型</th>
+                <th>MusicXML</th>
+                <th>适用场景</th>
+                <th>主要产物</th>
+                <th>硬件建议</th>
+                <th>授权说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>DuET</strong></td>
+                <td>自带xml</td>
+                <td>钢琴音频 / 演奏 MIDI 转高质量双行乐谱（支持自动调号、拼写、跑动与滑音参数）</td>
+                <td><code>score.musicxml</code> / <code>score.mid</code> / <code>performance.mid</code> / <code>review.json</code> / <code>notes.json</code> / <code>score.npz</code> / <code>frames.csv</code>（可选 <code>score.pdf</code>）</td>
+                <td>CPU 或 GPU 均可</td>
+                <td>Hugging Face 公开仓库（CC BY-NC 4.0）</td>
+              </tr>
+              <tr>
+                <td><strong>MuScriptor</strong></td>
+                <td>自带xml</td>
+                <td>多乐器乐队扒谱，支持乐器约束、实时音符块轨与官方 <code>--format sheets</code> 制谱</td>
+                <td><code>score.musicxml</code> / <code>transcription.mid</code> / <code>score.mid</code> / <code>notes.json</code> / <code>beat_grid.json</code>（有 MuseScore 4 时额外输出 <code>full_score.pdf</code> 与分谱/六线谱 PDF）</td>
+                <td>Small/Medium 支持 CPU；Large（1.3B）自动半精度适配，8 GB 显存 GPU 可运行</td>
+                <td>Gated CC BY-NC 4.0（需 HF Token 并同意对应规格许可）</td>
+              </tr>
+              <tr>
+                <td><strong>Transkun V2</strong></td>
+                <td>适配转xml</td>
+                <td>高精度钢琴转录（擅长复调与踏板细节）</td>
+                <td><code>score.musicxml</code> / <code>transcription.mid</code> / <code>notes.json</code> / <code>report.json</code></td>
+                <td>CPU 或 GPU 均可（显存紧张时自动缩短窗口）</td>
+                <td>随包内置权重（MIT）</td>
+              </tr>
+              <tr>
+                <td><strong>ByteDance Piano</strong></td>
+                <td>适配转xml</td>
+                <td>经典钢琴音符 + 延音踏板（CC64）检测</td>
+                <td><code>score.musicxml</code> / <code>transcription.mid</code> / <code>notes.json</code> / <code>pedals.json</code> / <code>report.json</code></td>
+                <td>CPU 或 GPU 均可（显存紧张时自动降段）</td>
+                <td>CC BY 4.0（Zenodo 权重）</td>
+              </tr>
+              <tr>
+                <td><strong>Aria-AMT</strong></td>
+                <td>适配转xml</td>
+                <td>真实/带环境噪钢琴录音鲁棒转录</td>
+                <td><code>score.musicxml</code> / <code>transcription.mid</code> / <code>notes.json</code> / 日志 / <code>report.json</code></td>
+                <td>刚需 CUDA GPU（8 GB 显存自动保持 <code>bs=1</code>）</td>
+                <td>EleutherAI 开源权重</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size: 12.5px; color: var(--smh-text-muted); margin-top: 4px">
+          <strong>统一 MusicXML 保障：</strong>工作台在制作页将自带原生乐谱导出的 <strong>DuET</strong> 与 <strong>MuScriptor</strong> 排在最前并标注「自带xml」；其余三个模型（标注「适配转xml」）以及 MuScriptor 在未安装 MuseScore 4 的无头容器环境中，均自动复用嫁接自 DuET 的纯 Python 非推理可读制谱引擎（<code>runtimes/common/midi_to_musicxml.py</code>）生成完整的 MusicXML 4.0，保证每个模型任务至少输出一份可预览、可导出的 <code>score.musicxml</code>。
+        </p>
+
+        <h3>三、GPU 显存自适应与串行队列机制</h3>
+        <ul>
+          <li>
+            <strong>低峰值显存加载与自动半精度：</strong>运行时默认启用
+            <code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code>。MuScriptor Large
+            在 CUDA 模式下会先于 CPU 构建与加载权重，按可用显存自动切换为 <code>bfloat16</code>（优先）或
+            <code>float16</code> 后再迁入显存（条件编码器保持 <code>fp32</code> 以保障音质），显著降低 8 GB 显卡的峰值显存占用。
+          </li>
+          <li>
+            <strong>OOM 自动降档与回退：</strong>遇到显存不足时，ByteDance / Transkun 会自动缩短推理分段（Transkun 同时启用 FP16），Aria-AMT 会自动降为 <code>bs=1</code> 并在支持 BF16 时启用 Int8；「自动」设备模式下仍不足则自动回退 CPU 完成任务。
+          </li>
+          <li>
+            <strong>全局严格串行队列：</strong>同一时间仅执行一条任务，避免多模型并发争抢显存。运行期间可直接点击其他模型或上传新音频新建下一条任务。
+          </li>
+          <li>
+            <strong>排队管理与删除策略：</strong>在「任务管理 → 排队运行中」可拖动调整等待任务顺序；点击「停止」将自动退回「配置中」（若停止正在运行的任务，下一条将自动接替启动）。删除条目需双次确认，可选择仅删记录或同时删除磁盘输出目录。
+          </li>
+        </ul>
+
+        <h3>四、数据目录与常见问题排查</h3>
+        <ul>
+          <li>
+            <strong>挂载目录：</strong>权重存放于 <code>data/models</code>、上传音频位于
+            <code>data/uploads</code>、任务产物位于 <code>data/outputs</code>（均已忽略出 Git）。如需更换磁盘，请修改项目根目录
+            <code>.env</code> 中的 <code>HOST_OUTPUT_ROOT</code> / <code>HOST_MODELS_ROOT</code> 并重启容器。
+          </li>
+          <li>
+            <strong>Docker 路径选择限制：</strong>容器 Web 模式下已禁用「打开系统资源管理器」按钮，请使用内置目录选择器浏览容器挂载路径；后续桌面端 Wails 版本将直接支持系统原生选择器。
+          </li>
+          <li>
+            <strong>MuScriptor 下载返回 HTTP 403：</strong>Small、Medium、Large 是三个独立的受限仓库，请确认已分别点击上方链接登录 Hugging Face 同意对应许可，且 Token 为有效只读权限。
+          </li>
+          <li>
+            <strong>产物导出：</strong>可在制作页「预览」或「任务管理 → 已完成」中点击「导出 ZIP」打包下载完整成果文件树。
+          </li>
+        </ul>
+      </div>
+    </NCard>
+      </NSpace>
+      </NSpin>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+.smh-page-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-settings-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px;
+}
+
 .smh-swatch-group {
   display: inline-flex;
   align-items: center;
@@ -515,5 +722,58 @@ onBeforeUnmount(() => {
   height: 14px;
   border-radius: 50%;
   display: inline-block;
+}
+
+.smh-guide-content h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+  color: var(--smh-text);
+}
+
+.smh-guide-content h3:first-child {
+  margin-top: 0;
+}
+
+.smh-guide-content ol,
+.smh-guide-content ul {
+  margin: 4px 0 10px;
+  padding-left: 20px;
+  color: var(--smh-text-muted);
+  font-size: 13px;
+}
+
+.smh-guide-content li {
+  margin-bottom: 5px;
+}
+
+.smh-guide-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 8px 0 12px;
+}
+
+.smh-guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.smh-guide-table th,
+.smh-guide-table td {
+  padding: 7px 10px;
+  border: 1px solid var(--smh-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.smh-guide-table th {
+  background: var(--smh-surface-muted);
+  color: var(--smh-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.smh-guide-table td {
+  color: var(--smh-text-muted);
 }
 </style>

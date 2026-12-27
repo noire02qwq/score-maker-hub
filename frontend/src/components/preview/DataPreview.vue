@@ -66,8 +66,8 @@ onMounted(load)
 </script>
 
 <template>
-  <NSpace vertical :size="10">
-    <NSpace justify="space-between" align="center">
+  <div class="smh-data-fit">
+    <NSpace justify="space-between" align="center" style="flex: 0 0 auto">
       <span class="smh-mono" style="font-size: 13px; font-weight: 600">{{ filename }}</span>
       <NButton tag="a" :href="downloadUrl" size="small" type="primary" secondary>
         <template #icon><NIcon><DownloadOutline /></NIcon></template>
@@ -75,30 +75,62 @@ onMounted(load)
       </NButton>
     </NSpace>
 
-    <NAlert v-if="isBinary" type="info" :bordered="false">
+    <NAlert v-if="isBinary" type="info" :bordered="false" style="flex: 0 0 auto">
       该文件为二进制格式，暂不支持直接在线预览，请点击右上角下载到本地查看。
     </NAlert>
 
-    <NAlert v-else-if="error" type="error" :bordered="false">{{ error }}</NAlert>
+    <NAlert v-else-if="error" type="error" :bordered="false" style="flex: 0 0 auto">{{ error }}</NAlert>
 
-    <NSpin v-else :show="loading">
+    <NSpin v-else :show="loading" class="smh-data-spin">
       <NDataTable
         v-if="kind === 'csv' && csvData.columns.length > 0"
         :columns="csvData.columns"
         :data="csvData.rows"
         size="small"
-        :max-height="460"
+        flex-height
+        style="flex: 1 1 0; min-height: 0; height: 100%"
       />
       <pre v-else class="smh-code-view smh-mono">{{ textContent }}</pre>
     </NSpin>
-  </NSpace>
+  </div>
 </template>
 
 <style scoped>
+.smh-data-fit {
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.smh-data-spin {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-data-spin :deep(.n-spin-container),
+.smh-data-spin :deep(.n-spin-content) {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .smh-code-view {
   margin: 0;
   padding: 14px;
-  max-height: 500px;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
   overflow: auto;
   border-radius: 8px;
   border: 1px solid var(--smh-border);

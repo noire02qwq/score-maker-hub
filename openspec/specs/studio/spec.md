@@ -4,7 +4,7 @@
 - 上方分 3 个 Tab：**配置 / 编写 / 预览**；**每个 Tab 均固定展示「回主页」按钮**。
 
 ### Tab 1 — 配置
-- 5 大模型选择卡片（区分钢琴谱与乐队多乐器谱），实时应用能力门控：
+- 5 大模型选择卡片（区分钢琴谱与乐队多乐器谱）：**DuET** 与 **MuScriptor** 固定置顶并展示「`自带xml`」徽章，**Transkun**、**ByteDance Piano**、**Aria-AMT** 展示「`适配转xml`」徽章（所有模型产物均保证包含 `score.musicxml`）。实时应用能力门控：
   - 未配置 HF Token → `MuScriptor` 不可选，附「前往设置配置」链接。
   - 无可用 CUDA → `MuScriptor large` 与 `Aria-AMT`（GPU 刚需）锁定不可选，附「前往设置检测 CUDA」链接。
   - 对应模型权重未下载 → 展示提示徽章与「前往设置下载模型」链接。

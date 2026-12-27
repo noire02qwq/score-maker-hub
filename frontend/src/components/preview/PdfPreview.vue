@@ -10,8 +10,8 @@ defineProps<{
 </script>
 
 <template>
-  <NSpace vertical :size="10">
-    <NSpace justify="space-between" align="center">
+  <div class="smh-pdf-fit">
+    <NSpace justify="space-between" align="center" style="flex: 0 0 auto">
       <span class="smh-mono" style="font-size: 13px; font-weight: 600">{{ filename }}</span>
       <NSpace :size="8">
         <NButton tag="a" :href="url" target="_blank" size="small" secondary>
@@ -25,13 +25,24 @@ defineProps<{
       </NSpace>
     </NSpace>
     <iframe :src="url" class="smh-pdf-frame" title="PDF 乐谱预览" />
-  </NSpace>
+  </div>
 </template>
 
 <style scoped>
+.smh-pdf-fit {
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .smh-pdf-frame {
+  flex: 1 1 0;
   width: 100%;
-  height: 540px;
+  height: 100%;
+  min-height: 0;
   border: 1px solid var(--smh-border);
   border-radius: 8px;
   background: #ffffff;

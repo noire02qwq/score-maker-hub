@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ArchiveOutline,
   ArrowDownOutline,
   ArrowUpOutline,
   LockClosedOutline,
@@ -12,7 +13,6 @@ import {
 import {
   NAlert,
   NButton,
-  NCard,
   NEmpty,
   NIcon,
   NModal,
@@ -20,14 +20,14 @@ import {
   NRadio,
   NRadioGroup,
   NSpace,
-  NTabPane,
-  NTabs,
+  NSpin,
   NTag,
   useMessage,
 } from 'naive-ui'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { Task, TaskTab } from '../api/client'
+import { artifactZipUrl, type Task, type TaskTab } from '../api/client'
+import AppPageHeader, { type HeaderTabItem } from '../components/layout/AppPageHeader.vue'
 import { useTasksStore } from '../stores/tasks'
 
 const route = useRoute()
@@ -68,6 +68,13 @@ const statusMeta = (status: Task['status']) => {
 }
 
 const queuedTasks = computed(() => tasksStore.tasks.filter((t) => t.status === 'queued'))
+
+const manageTabs = computed<HeaderTabItem[]>(() => [
+  { key: 'all', label: '全部', badge: tasksStore.counts.all },
+  { key: 'draft', label: '配置中', badge: tasksStore.counts.draft },
+  { key: 'queue', label: '排队运行中', badge: tasksStore.counts.queue },
+  { key: 'completed', label: '已完成', badge: tasksStore.counts.completed },
+])
 
 function handleTabChange(val: string) {
   const tab = normalizeTab(val)
@@ -202,34 +209,37 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <NCard title="任务管理">
-    <template #header-extra>
-      <NButton size="small" @click="tasksStore.loadTasks(activeTab)">
-        <template #icon><NIcon><RefreshOutline /></NIcon></template>
-        刷新
-      </NButton>
-    </template>
-
-    <NTabs :value="activeTab" type="line" animated @update:value="handleTabChange">
-      <NTabPane name="all" :tab="`全部 (${tasksStore.counts.all})`" />
-      <NTabPane name="draft" :tab="`配置中 (${tasksStore.counts.draft})`" />
-      <NTabPane name="queue" :tab="`排队运行中 (${tasksStore.counts.queue})`" />
-      <NTabPane name="completed" :tab="`已完成 (${tasksStore.counts.completed})`" />
-    </NTabs>
-
-    <div
-      v-if="activeTab === 'queue' && tasksStore.tasks.length > 0"
-      class="heti smh-prose"
-      style="margin-bottom: 12px; font-size: 13px"
+  <div class="smh-page-shell">
+    <AppPageHeader
+      title="任务管理"
+      :tabs="manageTabs"
+      :active-tab="activeTab"
+      @update:active-tab="handleTabChange"
     >
-      <p>
-        全局严格串行执行。运行中条目锁定置顶不可拖动；其余排队条目可拖动左侧把手调整顺序，点击「停止」将自动退回配置中（若停止正在运行的任务，下一条会自动启动）。
-      </p>
-    </div>
+      <template #right>
+        <NButton size="small" class="smh-hdr-btn" @click="tasksStore.loadTasks(activeTab)">
+          <template #icon><NIcon><RefreshOutline /></NIcon></template>
+          刷新
+        </NButton>
+      </template>
+    </AppPageHeader>
 
-    <NEmpty v-if="tasksStore.tasks.length === 0" description="当前分组暂无任务" style="padding: 36px 0" />
+    <div class="smh-manage-body">
+      <div
+        v-if="activeTab === 'queue' && tasksStore.tasks.length > 0"
+        class="heti smh-prose"
+        style="flex: 0 0 auto; margin-bottom: 10px; font-size: 13px"
+      >
+        <p style="margin: 0">
+          全局严格串行执行。运行中条目锁定置顶不可拖动；其余排队条目可拖动左侧把手调整顺序，点击「停止」将自动退回配置中（若停止正在运行的任务，下一条会自动启动）。
+        </p>
+      </div>
 
-    <NSpace v-else vertical :size="10">
+      <div class="smh-task-scroll">
+        <NSpin :show="tasksStore.loading && tasksStore.tasks.length === 0" class="smh-manage-spin">
+        <NEmpty v-if="!tasksStore.loading && tasksStore.tasks.length === 0" description="当前分组暂无任务" style="padding: 36px 0" />
+
+        <TransitionGroup v-else name="smh-list" tag="div" class="smh-task-list">
       <div
         v-for="(task, idx) in tasksStore.tasks"
         :key="task.id"
@@ -346,6 +356,18 @@ onBeforeUnmount(() => {
           </NButton>
 
           <NButton
+            v-if="task.status === 'completed'"
+            tag="a"
+            :href="artifactZipUrl(task.id)"
+            size="small"
+            type="primary"
+            secondary
+          >
+            <template #icon><NIcon><ArchiveOutline /></NIcon></template>
+            导出 ZIP
+          </NButton>
+
+          <NButton
             v-if="task.status !== 'running'"
             size="small"
             type="error"
@@ -357,7 +379,9 @@ onBeforeUnmount(() => {
           </NButton>
         </NSpace>
       </div>
-    </NSpace>
+      </TransitionGroup>
+      </NSpin>
+    </div>
 
     <!-- 第一次删除弹窗：选择删除范围 -->
     <NModal
@@ -410,10 +434,44 @@ onBeforeUnmount(() => {
         </NSpace>
       </NSpace>
     </NModal>
-  </NCard>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+.smh-page-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-manage-body {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-task-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.smh-manage-spin {
+  min-height: 180px;
+}
+
+.smh-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .smh-task-row {
   display: flex;
   align-items: center;
