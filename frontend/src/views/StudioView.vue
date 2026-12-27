@@ -22,6 +22,7 @@ import {
   type UploadFileInfo,
 } from 'naive-ui'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import type { ModelSpec } from '../api/client'
 import DirectoryPickerInput from '../components/common/DirectoryPickerInput.vue'
@@ -37,6 +38,8 @@ import ArtifactPreviewPanel from '../components/preview/ArtifactPreviewPanel.vue
 import { useSettingsStore } from '../stores/settings'
 import { useStudioStore } from '../stores/studio'
 
+const { t, locale, te } = useI18n()
+const isZh = computed(() => locale.value === 'zh-CN')
 const route = useRoute()
 const router = useRouter()
 const message = useMessage()
@@ -62,14 +65,29 @@ function setActiveTab(next: string) {
 
 const studioOverlayVisible = computed(() => studioStore.taskLoading || uploading.value)
 const studioOverlayText = computed(() =>
-  uploading.value ? '正在创建任务并进入编写...' : '正在加载工作区...',
+  uploading.value ? t('studio.overlayCreating') : t('studio.overlayLoading'),
 )
 
-const studioTabs: HeaderTabItem[] = [
-  { key: 'config', label: '配置' },
-  { key: 'compose', label: '编写' },
-  { key: 'preview', label: '预览' },
-]
+const studioTabs = computed<HeaderTabItem[]>(() => [
+  { key: 'config', label: t('studio.tabConfig') },
+  { key: 'compose', label: t('studio.tabCompose') },
+  { key: 'preview', label: t('studio.tabPreview') },
+])
+
+function modelXmlBadge(m: ModelSpec): string {
+  if (m.musicxml_label_key && te(m.musicxml_label_key)) return t(m.musicxml_label_key)
+  return m.musicxml_label || ''
+}
+
+function modelDescription(m: ModelSpec): string {
+  if (m.description_key && te(m.description_key)) return t(m.description_key)
+  return m.description
+}
+
+function modelDisabledReason(m: ModelSpec): string {
+  if (m.disabled_reason_key && te(m.disabled_reason_key)) return t(m.disabled_reason_key)
+  return m.disabled_reason || t('models.disabled.unavailable')
+}
 
 const acceptExts = computed(() => {
   const m = settingsStore.models.find((x) => x.id === studioStore.modelId)
@@ -87,7 +105,7 @@ const derivedTaskName = computed(() => {
 
 function selectModel(m: ModelSpec) {
   if (!m.available) {
-    message.warning(m.disabled_reason || '该模型当前不可用')
+    message.warning(modelDisabledReason(m))
     return
   }
   if (studioStore.isBusy || studioStore.currentTask?.status === 'completed') {
@@ -95,7 +113,7 @@ function selectModel(m: ModelSpec) {
     studioStore.resetDraft(m.id)
     void router.replace({ name: 'studio', query: { tab: 'config' } })
     if (wasBusy) {
-      message.info('原任务仍在后台运行，已切换为新建下一条任务配置（启动后自动串行排队）')
+      message.info(t('studio.toastBusySwitched'))
     }
     return
   }
@@ -122,7 +140,7 @@ function handleFileChange(data: { file: UploadFileInfo }) {
 
 async function handleCreateDraftAndNext() {
   if (!selectedFile.value && !studioStore.currentTask) {
-    message.warning('请先上传音频文件（DuET 亦支持 .mid/.midi）')
+    message.warning(t('studio.toastNeedAudio'))
     return
   }
   if (selectedFile.value) {
@@ -135,9 +153,9 @@ async function handleCreateDraftAndNext() {
       )
       selectedFile.value = null
       setActiveTab('compose')
-      message.success(`已创建配置任务：${studioStore.currentTask?.name}`)
+      message.success(t('studio.toastCreated', { name: studioStore.currentTask?.name || '' }))
     } catch (e) {
-      message.error(e instanceof Error ? e.message : '创建任务失败')
+      message.error(e instanceof Error ? e.message : t('studio.toastCreateFailed'))
     } finally {
       uploading.value = false
     }
@@ -150,9 +168,9 @@ async function handleStartRun() {
   starting.value = true
   try {
     await studioStore.startRun()
-    message.success('任务已加入全局串行队列，离开本页仍会在后台运行')
+    message.success(t('studio.toastQueued'))
   } catch (e) {
-    message.error(e instanceof Error ? e.message : '启动运行失败')
+    message.error(e instanceof Error ? e.message : t('studio.toastStartFailed'))
   } finally {
     starting.value = false
   }
@@ -161,9 +179,9 @@ async function handleStartRun() {
 async function handleStopRun() {
   try {
     await studioStore.stopRun()
-    message.info('任务已停止并退回配置中')
+    message.info(t('studio.toastStopped'))
   } catch (e) {
-    message.error(e instanceof Error ? e.message : '停止失败')
+    message.error(e instanceof Error ? e.message : t('studio.toastStopFailed'))
   }
 }
 
@@ -186,7 +204,7 @@ watch(
       try {
         await studioStore.loadTask(taskId)
       } catch {
-        message.error('加载任务失败')
+        message.error(t('studio.toastLoadFailed'))
       }
     }
   },
@@ -203,7 +221,7 @@ onMounted(async () => {
   if (typeof qTask === 'string' && qTask) {
     jobs.push(
       studioStore.loadTask(qTask).catch(() => {
-        message.error('未找到指定任务')
+        message.error(t('studio.toastTaskNotFound'))
       }),
     )
   }
@@ -218,7 +236,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="smh-page-shell">
     <AppPageHeader
-      title="制作工作台"
+      :title="t('studio.headerTitle')"
       :tabs="studioTabs"
       :active-tab="activeTab"
       @update:active-tab="setActiveTab"
@@ -229,11 +247,11 @@ onBeforeUnmount(() => {
         </span>
         <NButton size="small" class="smh-hdr-btn" @click="handleNewTask">
           <template #icon><NIcon><AddOutline /></NIcon></template>
-          新建
+          {{ t('studio.newTask') }}
         </NButton>
         <NButton size="small" class="smh-hdr-btn" @click="router.push({ name: 'dashboard' })">
           <template #icon><NIcon><HomeOutline /></NIcon></template>
-          回主页
+          {{ t('studio.goHome') }}
         </NButton>
       </template>
     </AppPageHeader>
@@ -251,12 +269,10 @@ onBeforeUnmount(() => {
               :bordered="false"
               style="margin-bottom: 8px"
             >
-              当前任务正在后台运行；直接点击任意模型或上传新音频即可新建下一条任务并排入串行队列。
+              {{ t('studio.busyAlert') }}
             </NAlert>
-            <div class="heti smh-prose" style="margin-bottom: 8px; font-size: 12px">
-              <p style="margin: 0">
-                第一步选择扒谱模型，上传音频（DuET 额外支持演奏 MIDI），并设置输出目录父路径。
-              </p>
+            <div :class="isZh ? 'heti smh-prose' : 'smh-prose'" style="margin-bottom: 8px; font-size: 12px">
+              <p style="margin: 0">{{ t('studio.configIntro') }}</p>
             </div>
             <NSpace vertical :size="8">
               <NCard
@@ -274,27 +290,27 @@ onBeforeUnmount(() => {
                 <template #header-extra>
                   <NSpace :size="6">
                     <NTag
-                      v-if="m.musicxml_label"
+                      v-if="modelXmlBadge(m)"
                       :type="m.musicxml_mode === 'native' ? 'success' : 'warning'"
                       size="tiny"
                       :bordered="false"
                     >
-                      {{ m.musicxml_label }}
+                      {{ modelXmlBadge(m) }}
                     </NTag>
                     <NTag
                       v-if="m.available"
                       :type="modelWeightsReady(m.id) ? 'success' : 'warning'"
                       size="tiny"
                     >
-                      {{ modelWeightsReady(m.id) ? '权重就绪' : '待下载权重' }}
+                      {{ modelWeightsReady(m.id) ? t('models.weights.ready') : t('models.weights.missing') }}
                     </NTag>
                     <NTag :type="m.available ? 'info' : 'error'" size="tiny">
-                      {{ m.available ? (m.category === 'band' ? '乐队多乐器' : '钢琴谱') : '已锁定' }}
+                      {{ m.available ? (m.category === 'band' ? t('models.category.band') : t('models.category.piano')) : t('models.category.locked') }}
                     </NTag>
                   </NSpace>
                 </template>
-                <div class="heti smh-prose smh-model-desc">
-                  <p style="margin: 0">{{ m.description }}</p>
+                <div :class="isZh ? 'heti smh-prose smh-model-desc' : 'smh-prose smh-model-desc'">
+                  <p style="margin: 0">{{ modelDescription(m) }}</p>
                 </div>
                 <NSpace
                   v-if="!m.available"
@@ -303,15 +319,15 @@ onBeforeUnmount(() => {
                   style="margin-top: 6px"
                   @click.stop
                 >
-                  <NTag type="error" size="small">{{ m.disabled_reason }}</NTag>
+                  <NTag type="error" size="small">{{ modelDisabledReason(m) }}</NTag>
                   <NButton size="small" type="primary" quaternary @click="goToGate(m.disabled_action)">
                     <template #icon><NIcon><SettingsOutline /></NIcon></template>
-                    前往设置配置
+                    {{ t('studio.goSettingsConfig') }}
                   </NButton>
                 </NSpace>
                 <NSpace v-else-if="!modelWeightsReady(m.id)" justify="end" style="margin-top: 4px" @click.stop>
                   <NButton size="tiny" quaternary type="primary" @click="goToGate('settings_weights')">
-                    前往设置下载模型
+                    {{ t('studio.goSettingsDownload') }}
                   </NButton>
                 </NSpace>
               </NCard>
@@ -319,7 +335,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="smh-studio-scroll">
-            <NCard size="small" title="音频与输出配置">
+            <NCard size="small" :title="t('studio.audioAndOutput')">
               <NSpace vertical :size="12">
                 <NUpload
                   :max="1"
@@ -333,10 +349,10 @@ onBeforeUnmount(() => {
                         <CloudUploadOutline />
                       </NIcon>
                       <div style="font-weight: 600; margin-top: 6px">
-                        {{ selectedFile ? `已选择：${selectedFile.name}` : '点击或拖拽上传音频文件' }}
+                        {{ selectedFile ? t('studio.fileSelected', { name: selectedFile.name }) : t('studio.uploadPrompt') }}
                       </div>
                       <div class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted); margin-top: 4px">
-                        支持格式：{{ acceptExts }}
+                        {{ t('studio.acceptedFormats', { exts: acceptExts }) }}
                       </div>
                     </div>
                   </NUploadDragger>
@@ -344,14 +360,14 @@ onBeforeUnmount(() => {
 
                 <div>
                   <div style="font-size: 13px; margin-bottom: 6px; font-weight: 600">
-                    本次任务名称（自动取自文件名去后缀）
+                    {{ t('studio.taskNameLabel') }}
                   </div>
-                  <NInput :value="derivedTaskName" disabled placeholder="上传音频后自动生成" />
+                  <NInput :value="derivedTaskName" disabled :placeholder="t('studio.taskNamePlaceholder')" />
                 </div>
 
                 <div>
                   <div style="font-size: 13px; margin-bottom: 6px; font-weight: 600">
-                    输出目录父路径（留空则使用默认路径）
+                    {{ t('studio.outputParentLabel') }}
                   </div>
                   <DirectoryPickerInput
                     v-model="studioStore.outputParentDir"
@@ -365,10 +381,10 @@ onBeforeUnmount(() => {
 
         <div class="smh-studio-footer">
           <span class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted)">
-            当前模型：{{ studioStore.modelId }}
+            {{ t('studio.currentModel', { id: studioStore.modelId }) }}
           </span>
           <NButton type="primary" size="large" :loading="uploading" @click="handleCreateDraftAndNext">
-            下一步：编写模型参数
+            {{ t('studio.nextToCompose') }}
           </NButton>
         </div>
       </div>
@@ -377,14 +393,14 @@ onBeforeUnmount(() => {
       <div v-else-if="activeTab === 'compose'" key="compose" class="smh-studio-pane">
         <!-- MuScriptor 专属双栏自适应布局：左配置 + 右状态与实时音符块轨 -->
         <div v-if="studioStore.modelId === 'muscriptor'" class="smh-compose-split">
-          <NCard size="small" title="模型详细配置：muscriptor" class="smh-pane-card">
+          <NCard size="small" :title="t('studio.modelConfigTitle', { id: 'muscriptor' })" class="smh-pane-card">
             <NAlert
               v-if="!studioStore.taskLoading && !studioStore.currentTask"
               type="info"
               :bordered="false"
               style="margin-bottom: 10px"
             >
-              尚未创建任务，请先在「配置」页上传音频并点击下一步。
+              {{ t('studio.noTaskAlert') }}
             </NAlert>
             <MuScriptorForm
               :config="studioStore.modelConfig"
@@ -396,11 +412,11 @@ onBeforeUnmount(() => {
           </NCard>
 
           <div class="smh-compose-right">
-            <NCard size="small" title="执行状态" class="smh-status-card">
+            <NCard size="small" :title="t('studio.executionStatus')" class="smh-status-card">
               <NSpace vertical :size="6">
                 <NSpace align="center" justify="space-between">
                   <span style="font-size: 13px">
-                    {{ studioStore.liveStage || studioStore.currentTask?.stage_text || '等待运行' }}
+                    {{ studioStore.liveStage || studioStore.currentTask?.stage_text || t('status.waitingRun') }}
                   </span>
                   <span class="smh-mono" style="font-size: 12px">{{ studioStore.liveProgress }}%</span>
                 </NSpace>
@@ -429,10 +445,10 @@ onBeforeUnmount(() => {
         <div v-else class="smh-studio-scroll">
           <NSpace vertical :size="12">
             <NAlert v-if="!studioStore.taskLoading && !studioStore.currentTask" type="info" :bordered="false">
-              尚未创建任务，请先在「配置」页上传音频并点击下一步。
+              {{ t('studio.noTaskAlert') }}
             </NAlert>
 
-            <NCard size="small" :title="`模型详细配置：${studioStore.modelId}`">
+            <NCard size="small" :title="t('studio.modelConfigTitle', { id: studioStore.modelId })">
               <Transition name="smh-fade-fast" mode="out-in">
                 <DuETForm
                   v-if="studioStore.modelId === 'duet'"
@@ -469,10 +485,10 @@ onBeforeUnmount(() => {
               </Transition>
             </NCard>
 
-            <NCard v-if="studioStore.isBusy || studioStore.liveProgress > 0 || studioStore.liveError" size="small" title="执行状态">
+            <NCard v-if="studioStore.isBusy || studioStore.liveProgress > 0 || studioStore.liveError" size="small" :title="t('studio.executionStatus')">
               <NSpace vertical :size="8">
                 <NSpace align="center" justify="space-between">
-                  <span>{{ studioStore.liveStage || studioStore.currentTask?.stage_text || '等待运行' }}</span>
+                  <span>{{ studioStore.liveStage || studioStore.currentTask?.stage_text || t('status.waitingRun') }}</span>
                   <span class="smh-mono">{{ studioStore.liveProgress }}%</span>
                 </NSpace>
                 <NProgress
@@ -491,7 +507,7 @@ onBeforeUnmount(() => {
 
         <div class="smh-studio-footer">
           <span class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted)">
-            {{ studioStore.currentTask ? `任务：${studioStore.currentTask.name}` : '未创建任务' }}
+            {{ studioStore.currentTask ? t('studio.taskFooter', { name: studioStore.currentTask.name }) : t('studio.noTaskFooter') }}
           </span>
           <NSpace :size="10">
             <NButton
@@ -500,7 +516,7 @@ onBeforeUnmount(() => {
               secondary
               @click="setActiveTab('preview')"
             >
-              前往预览成果
+              {{ t('studio.goPreview') }}
             </NButton>
             <NButton
               v-if="studioStore.isBusy"
@@ -509,7 +525,7 @@ onBeforeUnmount(() => {
               @click="handleStopRun"
             >
               <template #icon><NIcon><StopOutline /></NIcon></template>
-              停止任务
+              {{ t('studio.stopTask') }}
             </NButton>
             <NButton
               v-else
@@ -520,7 +536,7 @@ onBeforeUnmount(() => {
               @click="handleStartRun"
             >
               <template #icon><NIcon><PlayOutline /></NIcon></template>
-              开始运行
+              {{ t('common.startRun') }}
             </NButton>
           </NSpace>
         </div>
@@ -529,7 +545,7 @@ onBeforeUnmount(() => {
       <!-- Tab 3: 预览 -->
       <div v-else key="preview" class="smh-studio-pane">
         <NAlert v-if="!studioStore.taskLoading && !studioStore.currentTask" type="info" :bordered="false" style="flex: 0 0 auto">
-          尚未选择任务，请从主页/管理页打开已完成任务，或在「配置」「编写」中运行任务。
+          {{ t('studio.previewNoTaskAlert') }}
         </NAlert>
         <ArtifactPreviewPanel
           v-else-if="!studioStore.taskLoading && studioStore.currentTask"

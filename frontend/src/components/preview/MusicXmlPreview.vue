@@ -3,6 +3,9 @@ import { AddOutline, RemoveOutline } from '@vicons/ionicons5'
 import { NAlert, NButton, NIcon, NSpace, NSpin } from 'naive-ui'
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   url: string
@@ -35,7 +38,7 @@ async function renderScore() {
     await osmd.load(xml)
     osmd.render()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'MusicXML 渲染失败'
+    error.value = e instanceof Error ? e.message : t('preview.musicxmlFailed')
   } finally {
     loading.value = false
   }

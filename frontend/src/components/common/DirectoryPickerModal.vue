@@ -22,6 +22,7 @@ import {
   useMessage,
 } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { createDir, isWailsDesktop, listDirs, type DirEntry } from '../../api/client'
 
 const props = defineProps<{
@@ -34,6 +35,7 @@ const emit = defineEmits<{
   (e: 'select', path: string): void
 }>()
 
+const { t } = useI18n()
 const message = useMessage()
 const loading = ref(false)
 const creating = ref(false)
@@ -74,7 +76,7 @@ async function load(target?: string) {
     entries.value = res.entries ?? []
     selectedPath.value = res.current
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '读取目录失败'
+    error.value = e instanceof Error ? e.message : t('dirPicker.toastReadFailed')
   } finally {
     loading.value = false
   }
@@ -87,10 +89,10 @@ async function handleCreateFolder() {
   try {
     const created = await createDir(current.value, name)
     newFolderName.value = ''
-    message.success(`已创建文件夹：${created.name}`)
+    message.success(t('dirPicker.toastCreated', { name: created.name }))
     await load(created.path)
   } catch (e) {
-    message.error(e instanceof Error ? e.message : '创建文件夹失败')
+    message.error(e instanceof Error ? e.message : t('dirPicker.toastCreateFailed'))
   } finally {
     creating.value = false
   }
@@ -101,11 +103,11 @@ async function ensureAndSelectFolderName(name: string) {
   if (!clean) return
   try {
     const created = await createDir(current.value, clean)
-    message.success(`已映射并选中目录：${created.path}`)
+    message.success(t('dirPicker.toastMapped', { path: created.path }))
     emit('select', created.path)
     emit('update:show', false)
   } catch (e) {
-    message.error(e instanceof Error ? e.message : '映射目录失败')
+    message.error(e instanceof Error ? e.message : t('dirPicker.toastMapFailed'))
   }
 }
 
@@ -122,7 +124,7 @@ async function openSystemExplorer() {
     } catch (e) {
       // 用户主动取消选择时忽略报错
       if (e instanceof DOMException && e.name === 'AbortError') return
-      message.warning('浏览器未能打开系统目录选择器，请使用下方目录列表或新建文件夹')
+      message.warning(t('dirPicker.toastExplorerFallback'))
     }
     return
   }
@@ -156,13 +158,13 @@ watch(
   <NModal
     :show="show"
     preset="card"
-    title="浏览并选择输出目录"
+    :title="t('dirPicker.modalTitle')"
     style="width: 580px; max-width: 94vw"
     @update:show="(v) => emit('update:show', v)"
   >
     <NSpace vertical :size="10">
       <div class="smh-picker-meta">
-        <span class="smh-mono">宿主机挂载：{{ hostRoot }}</span>
+        <span class="smh-mono">{{ t('dirPicker.hostMount', { root: hostRoot }) }}</span>
         <NTooltip trigger="hover" :style="{ maxWidth: '300px' }">
           <template #trigger>
             <span>
@@ -174,15 +176,11 @@ watch(
                 @click="openSystemExplorer"
               >
                 <template #icon><NIcon><DesktopOutline /></NIcon></template>
-                打开系统资源管理器
+                {{ t('dirPicker.openExplorer') }}
               </NButton>
             </span>
           </template>
-          {{
-            wailsDesktop
-              ? '调用系统原生资源管理器选择完整磁盘目录'
-              : 'Docker / 本地 Web 模式下已禁用系统资源管理器，请直接浏览或新建下方目录（下期 Wails 桌面端自动启用）'
-          }}
+          {{ wailsDesktop ? t('dirPicker.explorerTipDesktop') : t('dirPicker.explorerTipWeb') }}
         </NTooltip>
         <input
           ref="webkitInputRef"
@@ -195,7 +193,7 @@ watch(
       </div>
 
       <div class="smh-picker-bar">
-        <NButton size="small" :disabled="!parent" title="返回上级" @click="load(parent)">
+        <NButton size="small" :disabled="!parent" :title="t('dirPicker.parentDir')" @click="load(parent)">
           <template #icon><NIcon><ArrowUpOutline /></NIcon></template>
         </NButton>
         <NBreadcrumb style="flex: 1; min-width: 0; overflow: hidden">
@@ -207,7 +205,7 @@ watch(
             <span class="smh-mono">{{ item.label }}</span>
           </NBreadcrumbItem>
         </NBreadcrumb>
-        <NButton size="small" title="刷新" @click="load(current)">
+        <NButton size="small" :title="t('dirPicker.refresh')" @click="load(current)">
           <template #icon><NIcon><RefreshOutline /></NIcon></template>
         </NButton>
       </div>
@@ -218,7 +216,7 @@ watch(
         <div class="smh-picker-list">
           <NEmpty
             v-if="!loading && entries.length === 0"
-            description="当前目录下暂无子文件夹"
+            :description="t('dirPicker.empty')"
             size="small"
             style="padding: 36px 0"
           />
@@ -243,7 +241,7 @@ watch(
         <NInput
           v-model:value="newFolderName"
           size="small"
-          placeholder="新建子文件夹名称（如 piano-2026）"
+          :placeholder="t('dirPicker.newFolderPlaceholder')"
           @keyup.enter="handleCreateFolder"
         />
         <NButton
@@ -255,17 +253,17 @@ watch(
           @click="handleCreateFolder"
         >
           <template #icon><NIcon><AddOutline /></NIcon></template>
-          新建文件夹
+          {{ t('dirPicker.newFolderBtn') }}
         </NButton>
       </div>
 
       <NSpace justify="space-between" align="center" style="margin-top: 4px">
         <span class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
-          已选：{{ selectedPath || current }}
+          {{ t('dirPicker.selectedPrefix', { path: selectedPath || current }) }}
         </span>
         <NSpace :size="8">
-          <NButton @click="emit('update:show', false)">取消</NButton>
-          <NButton type="primary" @click="handleConfirm">选择此目录</NButton>
+          <NButton @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
+          <NButton type="primary" @click="handleConfirm">{{ t('dirPicker.confirm') }}</NButton>
         </NSpace>
       </NSpace>
     </NSpace>

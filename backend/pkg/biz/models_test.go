@@ -16,14 +16,14 @@ func TestEvaluateModelAvailability(t *testing.T) {
 	if byID[ModelMuScriptor].Available {
 		t.Fatalf("expected muscriptor disabled without HF token")
 	}
-	if byID[ModelMuScriptor].DisabledAction != "settings_hf" {
-		t.Fatalf("unexpected action: %s", byID[ModelMuScriptor].DisabledAction)
+	if byID[ModelMuScriptor].DisabledAction != "settings_hf" || byID[ModelMuScriptor].DisabledReasonKey != "models.disabled.hfToken" {
+		t.Fatalf("unexpected action/key: %s / %s", byID[ModelMuScriptor].DisabledAction, byID[ModelMuScriptor].DisabledReasonKey)
 	}
 	if byID[ModelAriaAMT].Available {
 		t.Fatalf("expected aria_amt disabled without CUDA")
 	}
-	if byID[ModelAriaAMT].DisabledAction != "settings_cuda" {
-		t.Fatalf("unexpected action: %s", byID[ModelAriaAMT].DisabledAction)
+	if byID[ModelAriaAMT].DisabledAction != "settings_cuda" || byID[ModelAriaAMT].DisabledReasonKey != "models.disabled.cuda" {
+		t.Fatalf("unexpected action/key: %s / %s", byID[ModelAriaAMT].DisabledAction, byID[ModelAriaAMT].DisabledReasonKey)
 	}
 	if !byID[ModelDuET].Available || !byID[ModelTranskun].Available || !byID[ModelByteDance].Available {
 		t.Fatalf("expected duet/transkun/bytedance available on CPU without HF token")
@@ -57,13 +57,16 @@ func TestModelRegistryOrderingAndMusicXMLMetadata(t *testing.T) {
 		if !hasXML {
 			t.Fatalf("model %s missing score.musicxml in outputs: %v", s.ID, s.Outputs)
 		}
+		if s.DescriptionKey == "" {
+			t.Fatalf("model %s missing description_key", s.ID)
+		}
 		if i < 2 {
-			if s.MusicXMLMode != "native" || s.MusicXMLLabel != "自带xml" {
-				t.Fatalf("model %s expected native/自带xml, got %s/%s", s.ID, s.MusicXMLMode, s.MusicXMLLabel)
+			if s.MusicXMLMode != "native" || s.MusicXMLLabel != "自带xml" || s.MusicXMLLabelKey != "models.xmlBadge.native" {
+				t.Fatalf("model %s expected native/自带xml, got %s/%s/%s", s.ID, s.MusicXMLMode, s.MusicXMLLabel, s.MusicXMLLabelKey)
 			}
 		} else {
-			if s.MusicXMLMode != "adapted" || s.MusicXMLLabel != "适配转xml" {
-				t.Fatalf("model %s expected adapted/适配转xml, got %s/%s", s.ID, s.MusicXMLMode, s.MusicXMLLabel)
+			if s.MusicXMLMode != "adapted" || s.MusicXMLLabel != "适配转xml" || s.MusicXMLLabelKey != "models.xmlBadge.adapted" {
+				t.Fatalf("model %s expected adapted/适配转xml, got %s/%s/%s", s.ID, s.MusicXMLMode, s.MusicXMLLabel, s.MusicXMLLabelKey)
 			}
 		}
 	}

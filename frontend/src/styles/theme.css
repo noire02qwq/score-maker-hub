@@ -87,22 +87,29 @@ body,
   font-family: var(--smh-font-mono);
 }
 
-/* 仅对正文容器应用 Heti，不干扰 Naive UI 表单/按钮/表格 */
-.heti.smh-prose {
+/* 仅对中文正文容器应用 Heti，不干扰 Naive UI 表单/按钮/表格 */
+.smh-prose {
   max-width: none;
   font-family: var(--smh-font-sans);
   color: var(--smh-text);
-  line-height: 1.75;
+  line-height: 1.65;
 }
 
-.heti.smh-prose p {
+.smh-prose p {
   margin-top: 0.4em;
   margin-bottom: 0.6em;
   color: var(--smh-text-muted);
 }
 
-.heti.smh-prose a {
+.smh-prose a {
   color: var(--smh-primary);
+}
+
+.heti.smh-prose {
+  line-height: 1.75;
+}
+
+.heti.smh-prose a {
   border-bottom-color: var(--smh-primary);
 }
 

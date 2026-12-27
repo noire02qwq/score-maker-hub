@@ -2,7 +2,10 @@
 import { DownloadOutline } from '@vicons/ionicons5'
 import { NAlert, NButton, NDataTable, NIcon, NSpace, NSpin } from 'naive-ui'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { ArtifactKind } from '../../api/client'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   url: string
@@ -55,7 +58,7 @@ async function load() {
       textContent.value = raw.slice(0, 200_000)
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '读取文件失败'
+    error.value = e instanceof Error ? e.message : t('preview.readFileFailed')
   } finally {
     loading.value = false
   }
@@ -71,12 +74,12 @@ onMounted(load)
       <span class="smh-mono" style="font-size: 13px; font-weight: 600">{{ filename }}</span>
       <NButton tag="a" :href="downloadUrl" size="small" type="primary" secondary>
         <template #icon><NIcon><DownloadOutline /></NIcon></template>
-        下载文件
+        {{ t('preview.downloadFile') }}
       </NButton>
     </NSpace>
 
     <NAlert v-if="isBinary" type="info" :bordered="false" style="flex: 0 0 auto">
-      该文件为二进制格式，暂不支持直接在线预览，请点击右上角下载到本地查看。
+      {{ t('preview.binaryNotice') }}
     </NAlert>
 
     <NAlert v-else-if="error" type="error" :bordered="false" style="flex: 0 0 auto">{{ error }}</NAlert>

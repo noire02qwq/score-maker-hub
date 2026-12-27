@@ -13,6 +13,7 @@ import {
   type TreeOption,
 } from 'naive-ui'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   artifactFileUrl,
   artifactZipUrl,
@@ -25,6 +26,8 @@ import MidiPreview from './MidiPreview.vue'
 import MusicXmlPreview from './MusicXmlPreview.vue'
 import PdfPreview from './PdfPreview.vue'
 import { flattenArtifactFiles, formatFileSize, pickDefaultPreviewFile } from './previewUtils'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   taskId: string
@@ -66,7 +69,7 @@ async function loadTree() {
       selectedPath.value = def?.path ?? null
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '加载产物文件树失败'
+    error.value = e instanceof Error ? e.message : t('preview.loadTreeFailed')
     rawTree.value = []
     fileCount.value = 0
     totalBytes.value = 0
@@ -90,13 +93,13 @@ onMounted(loadTree)
   <div class="smh-preview-fit">
     <NSpace justify="space-between" align="center" wrap class="smh-preview-toolbar">
       <NSpace :size="8" align="center">
-        <NTag size="small" :bordered="false" class="smh-mono">{{ fileCount }} 个文件</NTag>
-        <NTag size="small" :bordered="false" class="smh-mono">共 {{ formatFileSize(totalBytes) }}</NTag>
+        <NTag size="small" :bordered="false" class="smh-mono">{{ t('preview.fileCount', { count: fileCount }) }}</NTag>
+        <NTag size="small" :bordered="false" class="smh-mono">{{ t('preview.totalSize', { size: formatFileSize(totalBytes) }) }}</NTag>
       </NSpace>
       <NSpace :size="8">
         <NButton size="small" @click="loadTree">
           <template #icon><NIcon><RefreshOutline /></NIcon></template>
-          刷新文件树
+          {{ t('preview.refreshTree') }}
         </NButton>
         <NButton
           tag="a"
@@ -106,7 +109,7 @@ onMounted(loadTree)
           :disabled="fileCount === 0"
         >
           <template #icon><NIcon><ArchiveOutline /></NIcon></template>
-          导出成果 ZIP
+          {{ t('preview.exportZip') }}
         </NButton>
       </NSpace>
     </NSpace>
@@ -116,11 +119,11 @@ onMounted(loadTree)
     <NSpin :show="loading" class="smh-preview-spin">
       <NEmpty
         v-if="!loading && fileCount === 0"
-        description="当前任务尚无产物文件，请先完成运行"
+        :description="t('preview.emptyArtifacts')"
         style="padding: 40px 0"
       />
       <div v-else class="smh-preview-split">
-        <NCard size="small" title="产物文件树" class="smh-preview-pane">
+        <NCard size="small" :title="t('preview.treeTitle')" class="smh-preview-pane">
           <NTree
             block-line
             default-expand-all
@@ -129,7 +132,7 @@ onMounted(loadTree)
             @update:selected-keys="handleSelectKeys"
           />
         </NCard>
-        <NCard size="small" title="产物预览" class="smh-preview-pane">
+        <NCard size="small" :title="t('preview.panelTitle')" class="smh-preview-pane">
           <Transition name="smh-fade-fast" mode="out-in">
             <div v-if="selectedNode" :key="selectedNode.path" class="smh-preview-content-wrap">
               <MidiPreview
@@ -162,7 +165,7 @@ onMounted(loadTree)
                 :kind="selectedNode.kind"
               />
             </div>
-            <NEmpty v-else key="empty-preview" description="请从左侧文件树选择一个产物文件" />
+            <NEmpty v-else key="empty-preview" :description="t('preview.selectPrompt')" />
           </Transition>
         </NCard>
       </div>

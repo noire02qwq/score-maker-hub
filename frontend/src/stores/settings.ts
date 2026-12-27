@@ -15,6 +15,7 @@ import {
   type UpdateSettingsPayload,
   type WeightStatus,
 } from '../api/client'
+import { normalizeLocale, setAppLocale } from '../i18n'
 import { normalizeThemeMode, useThemeStore } from './theme'
 
 export const useSettingsStore = defineStore('settings', () => {
@@ -40,6 +41,12 @@ export const useSettingsStore = defineStore('settings', () => {
   function syncThemeFromSettings(next: SettingsResponse) {
     const themeStore = useThemeStore()
     themeStore.setMode(normalizeThemeMode(next.theme))
+  }
+
+  function syncLocaleFromSettings(next: SettingsResponse) {
+    if (next.locale) {
+      setAppLocale(normalizeLocale(next.locale))
+    }
   }
 
   async function refreshCapabilities() {
@@ -69,6 +76,7 @@ export const useSettingsStore = defineStore('settings', () => {
       const [s] = await Promise.all([fetchSettings(), refreshCapabilities(), refreshWeights()])
       settings.value = s
       syncThemeFromSettings(s)
+      syncLocaleFromSettings(s)
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e)
     } finally {
@@ -82,6 +90,9 @@ export const useSettingsStore = defineStore('settings', () => {
     settings.value = updated
     if (payload.theme) {
       syncThemeFromSettings(updated)
+    }
+    if (payload.locale) {
+      syncLocaleFromSettings(updated)
     }
     await Promise.all([refreshCapabilities(), refreshWeights()])
     return updated
