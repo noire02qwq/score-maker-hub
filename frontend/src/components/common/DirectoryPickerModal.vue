@@ -18,10 +18,11 @@ import {
   NModal,
   NSpace,
   NSpin,
+  NTooltip,
   useMessage,
 } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
-import { createDir, listDirs, type DirEntry } from '../../api/client'
+import { createDir, isWailsDesktop, listDirs, type DirEntry } from '../../api/client'
 
 const props = defineProps<{
   show: boolean
@@ -45,6 +46,7 @@ const entries = ref<DirEntry[]>([])
 const selectedPath = ref('')
 const newFolderName = ref('')
 const webkitInputRef = ref<HTMLInputElement | null>(null)
+const wailsDesktop = isWailsDesktop()
 
 const breadcrumbs = computed(() => {
   const base = root.value.replace(/\/+$/, '')
@@ -161,16 +163,27 @@ watch(
     <NSpace vertical :size="10">
       <div class="smh-picker-meta">
         <span class="smh-mono">宿主机挂载：{{ hostRoot }}</span>
-        <NButton
-          size="tiny"
-          secondary
-          type="primary"
-          title="在 Web/Docker 模式下会将所选文件夹名称映射至当前输出根目录；下期 Wails 桌面端将直接返回完整磁盘路径"
-          @click="openSystemExplorer"
-        >
-          <template #icon><NIcon><DesktopOutline /></NIcon></template>
-          打开系统资源管理器
-        </NButton>
+        <NTooltip trigger="hover" :style="{ maxWidth: '300px' }">
+          <template #trigger>
+            <span>
+              <NButton
+                size="tiny"
+                secondary
+                type="primary"
+                :disabled="!wailsDesktop"
+                @click="openSystemExplorer"
+              >
+                <template #icon><NIcon><DesktopOutline /></NIcon></template>
+                打开系统资源管理器
+              </NButton>
+            </span>
+          </template>
+          {{
+            wailsDesktop
+              ? '调用系统原生资源管理器选择完整磁盘目录'
+              : 'Docker / 本地 Web 模式下已禁用系统资源管理器，请直接浏览或新建下方目录（下期 Wails 桌面端自动启用）'
+          }}
+        </NTooltip>
         <input
           ref="webkitInputRef"
           type="file"

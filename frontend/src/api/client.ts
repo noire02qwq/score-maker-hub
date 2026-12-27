@@ -20,6 +20,13 @@ export function apiUrl(path: string): string {
   return `${resolveApiBase()}${path}`
 }
 
+export function isWailsDesktop(): boolean {
+  const w = window as unknown as {
+    go?: { main?: { App?: { SelectDirectory?: (dir?: string) => Promise<string> } } }
+  }
+  return typeof w.go?.main?.App?.SelectDirectory === 'function'
+}
+
 export async function selectNativeDirectory(defaultPath?: string): Promise<string | null> {
   const w = window as unknown as {
     go?: { main?: { App?: { SelectDirectory?: (dir?: string) => Promise<string> } } }

@@ -2,6 +2,7 @@
 import { NCheckbox, NCheckboxGroup, NForm, NFormItem, NRadioButton, NRadioGroup, NSpace, NSwitch, NTag } from 'naive-ui'
 import { computed } from 'vue'
 import type { InstrumentGroup } from '../../api/client'
+import FormLabelTip from '../common/FormLabelTip.vue'
 
 const props = defineProps<{
   config: Record<string, unknown>
@@ -26,8 +27,11 @@ const instruments = computed(() => (Array.isArray(props.config.instruments) ? (p
 </script>
 
 <template>
-  <NForm label-placement="left" :label-width="120" :disabled="disabled">
-    <NFormItem label="模型规格">
+  <NForm label-placement="left" :label-width="130" :disabled="disabled">
+    <NFormItem>
+      <template #label>
+        <FormLabelTip label="模型规格" tip="Small 速度最快且支持 CPU；Medium 兼顾精度与速度；Large 精度最高但显存占用大（~5.5GB），刚需 GPU。" />
+      </template>
       <NRadioGroup :value="modelSize" @update:value="(v) => patch('model_size', v)">
         <NRadioButton value="small">Small (~100M)</NRadioButton>
         <NRadioButton value="medium">Medium (~300M)</NRadioButton>
@@ -37,7 +41,10 @@ const instruments = computed(() => (Array.isArray(props.config.instruments) ? (p
       </NRadioGroup>
     </NFormItem>
 
-    <NFormItem label="计算设备">
+    <NFormItem>
+      <template #label>
+        <FormLabelTip label="计算设备" tip="自动模式下优先使用 CUDA GPU，不可用时自动退回 CPU。" />
+      </template>
       <NSpace align="center">
         <NRadioGroup :value="device" @update:value="(v) => patch('device', v)">
           <NRadioButton value="auto">自动</NRadioButton>
@@ -50,7 +57,10 @@ const instruments = computed(() => (Array.isArray(props.config.instruments) ? (p
       </NSpace>
     </NFormItem>
 
-    <NFormItem label="节拍检测">
+    <NFormItem>
+      <template #label>
+        <FormLabelTip label="节拍检测" tip="自动估计音频速度与小节拍号网格，用于对齐五线谱。「自动（失败降级）」在节拍模型不可用时仍会正常输出 MIDI。" />
+      </template>
       <NRadioGroup :value="detectTempo" @update:value="(v) => patch('detect_tempo', v)">
         <NRadioButton value="best-effort">自动（失败降级）</NRadioButton>
         <NRadioButton value="true">强制检测</NRadioButton>
@@ -58,11 +68,17 @@ const instruments = computed(() => (Array.isArray(props.config.instruments) ? (p
       </NRadioGroup>
     </NFormItem>
 
-    <NFormItem label="渲染乐谱 PDF">
+    <NFormItem>
+      <template #label>
+        <FormLabelTip label="渲染乐谱 PDF" tip="转写完成后调用 MuseScore 4 将乐谱渲染为可打印预览的 PDF。" />
+      </template>
       <NSwitch :value="renderPdf" @update:value="(v) => patch('render_pdf', v)" />
     </NFormItem>
 
-    <NFormItem label="乐器约束">
+    <NFormItem>
+      <template #label>
+        <FormLabelTip label="乐器约束" tip="留空则全自动识别所有乐器；若已知音频仅包含特定乐器，勾选后可显著减少串轨与误识别。" />
+      </template>
       <NSpace vertical :size="8" style="width: 100%">
         <div style="font-size: 12px; color: var(--smh-text-muted)">
           留空则全自动识别所有乐器；勾选特定乐器可提高分轨稳定性。
