@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Score Maker Hub
+Comment=Multi-model music transcription workbench
+Exec=/usr/bin/score-maker-hub
+Terminal=false
+Categories=AudioVideo;Music;Audio;
+StartupNotify=true

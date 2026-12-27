@@ -20,4 +20,4 @@
 | 版本 | 文档 | 状态 | 核心范围 |
 | --- | --- | --- | --- |
 | **`v0.1.0`** | [0-1-0.md](./0-1-0.md) | 已发布（内测基线） | Docker 5 容器工作台、五大模型与 MusicXML 4.0 / 非重叠延音踏板、GPU 显存自适应、双旗舰主题、串行队列、预览与 ZIP 导出 |
-| **`v0.2.0`** | [0-2-0.md](./0-2-0.md) | 规划中（待评审） | 文档纯净规范、`pressly/goose` v3 迁移（MySQL + SQLite）、`zh-CN`/`en-US` 国际化、Wails v2 桌面打包与跨平台安装包（Win 自定义目录 / macOS & Linux 默认安装）、`services.sh` 双端同步规范 |
+| **`v0.2.0`** | [0-2-0.md](./0-2-0.md) | 已合入 `dev`（待验收） | 文档纯净规范、`pressly/goose` v3 迁移（MySQL + SQLite）、`zh-CN`/`en-US` 国际化、Wails v2 桌面打包与跨平台安装包（Win 自定义目录 / macOS & Linux 默认安装）、`services.sh` 双端同步规范 |

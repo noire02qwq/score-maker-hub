@@ -1,38 +1,42 @@
-# Scripts · 一键依赖、构建、起停与权重管理
+# Scripts · 一键依赖、构建、迁移、起停与打包脚本
 
-本目录提供 Windows PowerShell 统一运维入口 `services.ps1` 及其模块化辅助库 `scripts/lib/`。
+本目录同时提供 **Windows PowerShell (`*.ps1`)** 与 **macOS / Linux Bash (`*.sh`)** 双端同步运维脚本。
 
-> 返回总览：[项目总 README](../README.md) · 部署指南：[docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md)
+> 返回总览：[项目总 README](../README.md) · 部署指南：[docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md) · 规格说明：[openspec/specs/ops-scripts/spec.md](../openspec/specs/ops-scripts/spec.md)
+
+## 双端同步规范（强制）
+
+- 任何新增或修改 `.ps1` 的变更，必须在同一分支同步维护等价的 `.sh`（反之亦然）。
+- 所有 `.sh` 兼容 **macOS 默认 Bash 3.2** 与 **Debian / Fedora Bash 5.x**，通过 `.gitattributes` 强制 `LF` 换行，保持 `100755` 可执行权限并通过 `bash -n`。
 
 ## 目录结构
 
 ```text
 scripts/
-├── services.ps1                  # 统一入口脚本（参数校验与命令编排）
-└── lib/
-    ├── Common.ps1                # 仓库根目录、.env 加载、.cache/ 环境变量隔离、端口与 HTTP 探活
-    ├── Pnpm.ps1                  # 复用本机 pnpm 或自动安装至 D:\Tools\pnpm
-    ├── Uv.ps1                    # 复用本机 uv 或自动安装至 D:\Tools\uv
-    ├── Cuda.ps1                  # nvidia-smi 探测与 Docker GPU 透传校验
-    ├── Docker.ps1                # 固定项目名 score-maker-hub 的 Compose 封装
-    └── Weights.ps1               # 权重状态检测与一键预下载至 data/models/
+├── services.ps1 / services.sh                # 统一运维入口
+├── lib/
+│   ├── Common.ps1 / common.sh                # 路径解析、.env 加载、.cache/ 隔离、端口与 HTTP 探活
+│   ├── Pnpm.ps1 / pnpm.sh                    # pnpm 定位与用户目录安装
+│   ├── Uv.ps1 / uv.sh                        # uv 定位与用户目录安装
+│   ├── Cuda.ps1 / cuda.sh                    # nvidia-smi 探测与 Docker GPU 透传校验
+│   ├── Docker.ps1 / docker.sh                # 固定项目名 score-maker-hub Compose 封装
+│   └── Weights.ps1 / weights.sh              # 权重状态检测与一键预下载至 data/models/
+└── package/
+    ├── build-desktop.ps1 / build-desktop.sh      # 构建 Wails v2 桌面包与 smh-setup 引导器
+    └── build-installer.ps1 / build-installer.sh  # 打包 Win NSIS / macOS .pkg / Linux .deb & .rpm
 ```
 
 ## 常用命令速查
 
-| 命令 | 说明 |
-| --- | --- |
-| `services.ps1 deps` | 安装前端 `pnpm` 依赖、后端 `go mod download` 与检查/准备 `uv`（缓存入 `.cache/`） |
-| `services.ps1 cuda` | 检测本机 `nvidia-smi` 与 Docker 引擎状态 |
-| `services.ps1 build [-Gpu \| -CpuOnly]` | 构建 5 容器镜像（省略参数时自动探测 GPU 并回退 CPU） |
-| `services.ps1 up [-Mode auto\|docker\|local] [-Gpu] [-CpuOnly] [-Build] [-Mock]` | 一键启动多容器或本地开发进程 |
-| `services.ps1 down` | 仅停止 `score-maker-hub`（不影响其他项目容器） |
-| `services.ps1 restart [-Mode ...] [-Gpu]` | 先停后起 |
-| `services.ps1 status` | 查看容器状态与前后端 HTTP 健康检查 |
-| `services.ps1 logs [service] [-Follow]` | 查看并跟踪容器日志 |
-| `services.ps1 weights [status\|all\|<id>] [-Source hf-mirror\|hf]` | 查看或预下载模型权重至 `data/models/` |
-
-## 环境红线
-
-- **严禁向 C 盘安装全局依赖**；缺失 CLI 统一装至 `D:\Tools`。
-- 所有缓存（`pnpm-store`、`uv`、本地进程日志/PID）统一隔离在仓库 `.cache/` 内。
+| 命令 | PowerShell | macOS / Linux Bash |
+| --- | --- | --- |
+| 安装依赖 | `scripts\services.ps1 deps` | `./scripts/services.sh deps` |
+| CUDA 探测 | `scripts\services.ps1 cuda` | `./scripts/services.sh cuda` |
+| 构建镜像 | `scripts\services.ps1 build [-Gpu \| -CpuOnly]` | `./scripts/services.sh build [--gpu \| --cpu-only]` |
+| 启动服务 | `scripts\services.ps1 up [-Mode ...] [-Gpu] [-Mock]` | `./scripts/services.sh up [--mode ...] [--gpu] [--mock]` |
+| 停止服务 | `scripts\services.ps1 down` | `./scripts/services.sh down` |
+| 查看状态 | `scripts\services.ps1 status` | `./scripts/services.sh status` |
+| 查看日志 | `scripts\services.ps1 logs [service] [-Follow]` | `./scripts/services.sh logs [service] [-f]` |
+| 权重管理 | `scripts\services.ps1 weights [status\|all\|<id>]` | `./scripts/services.sh weights [status\|all\|<id>]` |
+| 数据库迁移 | `scripts\services.ps1 migrate [up\|down\|status\|version] [-Mode mysql\|sqlite]` | `./scripts/services.sh migrate [up\|down\|status\|version] [--mode mysql\|sqlite]` |
+| 打包桌面端 | `scripts\package\build-installer.ps1 -Version 0.2.0` | `./scripts/package/build-installer.sh --version 0.2.0` |
