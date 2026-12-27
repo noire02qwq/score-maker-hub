@@ -597,6 +597,7 @@ onBeforeUnmount(() => {
             <thead>
               <tr>
                 <th>模型</th>
+                <th>MusicXML</th>
                 <th>适用场景</th>
                 <th>主要产物</th>
                 <th>硬件建议</th>
@@ -606,42 +607,50 @@ onBeforeUnmount(() => {
             <tbody>
               <tr>
                 <td><strong>DuET</strong></td>
-                <td>钢琴音频 / 演奏 MIDI 转高质量双行乐谱</td>
-                <td>MusicXML / MIDI / NPZ / CSV / JSON</td>
+                <td>自带xml</td>
+                <td>钢琴音频 / 演奏 MIDI 转高质量双行乐谱（支持自动调号、拼写、跑动与滑音参数）</td>
+                <td><code>score.musicxml</code> / <code>score.mid</code> / <code>performance.mid</code> / <code>review.json</code> / <code>notes.json</code> / <code>score.npz</code> / <code>frames.csv</code>（可选 <code>score.pdf</code>）</td>
                 <td>CPU 或 GPU 均可</td>
-                <td>Hugging Face 公开仓库</td>
+                <td>Hugging Face 公开仓库（CC BY-NC 4.0）</td>
               </tr>
               <tr>
                 <td><strong>MuScriptor</strong></td>
-                <td>多乐器乐队扒谱，支持乐器约束与实时音符块轨</td>
-                <td>MIDI / JSON / 节拍网格</td>
+                <td>自带xml</td>
+                <td>多乐器乐队扒谱，支持乐器约束、实时音符块轨与官方 <code>--format sheets</code> 制谱</td>
+                <td><code>score.musicxml</code> / <code>transcription.mid</code> / <code>score.mid</code> / <code>notes.json</code> / <code>beat_grid.json</code>（有 MuseScore 4 时额外输出 <code>full_score.pdf</code> 与分谱/六线谱 PDF）</td>
                 <td>Small/Medium 支持 CPU；Large（1.3B）自动半精度适配，8 GB 显存 GPU 可运行</td>
                 <td>Gated CC BY-NC 4.0（需 HF Token 并同意对应规格许可）</td>
               </tr>
               <tr>
                 <td><strong>Transkun V2</strong></td>
+                <td>适配转xml</td>
                 <td>高精度钢琴转录（擅长复调与踏板细节）</td>
-                <td>MIDI / 报告 JSON</td>
+                <td><code>score.musicxml</code> / <code>transcription.mid</code> / <code>notes.json</code> / <code>report.json</code></td>
                 <td>CPU 或 GPU 均可（显存紧张时自动缩短窗口）</td>
-                <td>随包内置权重</td>
+                <td>随包内置权重（MIT）</td>
               </tr>
               <tr>
                 <td><strong>ByteDance Piano</strong></td>
+                <td>适配转xml</td>
                 <td>经典钢琴音符 + 延音踏板（CC64）检测</td>
-                <td>MIDI / 音符事件 JSON</td>
+                <td><code>score.musicxml</code> / <code>transcription.mid</code> / <code>notes.json</code> / <code>pedals.json</code> / <code>report.json</code></td>
                 <td>CPU 或 GPU 均可（显存紧张时自动降段）</td>
                 <td>CC BY 4.0（Zenodo 权重）</td>
               </tr>
               <tr>
                 <td><strong>Aria-AMT</strong></td>
+                <td>适配转xml</td>
                 <td>真实/带环境噪钢琴录音鲁棒转录</td>
-                <td>MIDI / 日志 / 报告 JSON</td>
+                <td><code>score.musicxml</code> / <code>transcription.mid</code> / <code>notes.json</code> / 日志 / <code>report.json</code></td>
                 <td>刚需 CUDA GPU（8 GB 显存自动保持 <code>bs=1</code>）</td>
                 <td>EleutherAI 开源权重</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p style="font-size: 12.5px; color: var(--smh-text-muted); margin-top: 4px">
+          <strong>统一 MusicXML 保障：</strong>工作台在制作页将自带原生乐谱导出的 <strong>DuET</strong> 与 <strong>MuScriptor</strong> 排在最前并标注「自带xml」；其余三个模型（标注「适配转xml」）以及 MuScriptor 在未安装 MuseScore 4 的无头容器环境中，均自动复用嫁接自 DuET 的纯 Python 非推理可读制谱引擎（<code>runtimes/common/midi_to_musicxml.py</code>）生成完整的 MusicXML 4.0，保证每个模型任务至少输出一份可预览、可导出的 <code>score.musicxml</code>。
+        </p>
 
         <h3>三、GPU 显存自适应与串行队列机制</h3>
         <ul>

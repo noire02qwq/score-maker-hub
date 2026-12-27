@@ -8,13 +8,13 @@
 
 **Score Maker Hub** 是一个聚合 5 种开源钢琴谱与乐队多乐器谱模型的桌面级 Web 工作台，下期规划使用 **Wails v2** 进行全依赖桌面打包安装。
 
-| 模型 | 仓库 / 来源 | 定位 | 鉴权与硬件门控 | 核心产物 |
-| --- | --- | --- | --- | --- |
-| **MuScriptor** | `muscriptor/muscriptor` | 乐队/多乐器全曲实时扒谱 | **强依赖 `HF_TOKEN`**（CC BY-NC 4.0 Gated）；`large` 刚需 CUDA | `transcription.mid`, `notes.json`, `beat_grid.json`（可选 MusicXML/PDF） |
-| **DuET** | `wei-zeng98/DuET` | 钢琴音频 / 演奏 MIDI → 可读五线谱 | 公开（CC BY-NC 4.0）；推荐 CUDA | `score.musicxml`, `score.mid`, `review.json`, `notes.json`, `score.npz`, `frames.csv`, `report.json`（可选 `score.pdf`） |
-| **Transkun** | `Yujia-Yan/Transkun` | 高精度钢琴音频 → 演奏 MIDI | 公开（MIT） | `transcription.mid`, `notes.json`, `report.json` |
-| **ByteDance Piano** | `bytedance/piano_transcription` | 高分辨率钢琴 + 踏板（CC64）转录 | 公开（CC BY 4.0）；独立 `numpy<2.0` venv | `transcription.mid`, `notes.json`, `report.json` |
-| **Aria-AMT** | `EleutherAI/aria-amt` | Seq2Seq 鲁棒钢琴转录 | 公开；**刚需 CUDA**（`q8` 需 BF16） | `transcription.mid`, `notes.json`, `report.json` |
+| 模型 | MusicXML | 仓库 / 来源 | 定位 | 鉴权与硬件门控 | 核心产物 |
+| --- | --- | --- | --- | --- | --- |
+| **DuET** | 自带xml | `wei-zeng98/DuET` | 钢琴音频 / 演奏 MIDI → 可读五线谱 | 公开（CC BY-NC 4.0）；推荐 CUDA | `score.musicxml`, `score.mid`, `performance.mid`, `review.json`, `notes.json`, `score.npz`, `frames.csv`, `report.json`（可选 `score.pdf`） |
+| **MuScriptor** | 自带xml | `muscriptor/muscriptor` | 乐队/多乐器全曲实时扒谱（支持 `--format sheets`） | **强依赖 `HF_TOKEN`**（CC BY-NC 4.0 Gated）；`large` 自动半精度适配 8GB+ CUDA | `score.musicxml`, `transcription.mid`, `score.mid`, `notes.json`, `beat_grid.json`, `report.json`（有 MuseScore 4 时输出 `full_score.pdf` 与分谱/六线谱 PDF） |
+| **Transkun** | 适配转xml | `Yujia-Yan/Transkun` | 高精度钢琴音频 → 演奏 MIDI | 公开（MIT） | `score.musicxml`, `transcription.mid`, `notes.json`, `report.json` |
+| **ByteDance Piano** | 适配转xml | `bytedance/piano_transcription` | 高分辨率钢琴 + 踏板（CC64）转录 | 公开（CC BY 4.0）；独立 `numpy<2.0` venv | `score.musicxml`, `transcription.mid`, `notes.json`, `pedals.json`, `report.json` |
+| **Aria-AMT** | 适配转xml | `EleutherAI/aria-amt` | Seq2Seq 鲁棒钢琴转录 | 公开；**刚需 CUDA**（`q8` 需 BF16） | `score.musicxml`, `transcription.mid`, `notes.json`, `aria.log`, `transcribe.log`, `report.json` |
 
 ---
 
@@ -52,7 +52,7 @@
 
 ### 3.3 制作工作台（`/studio`）
 上方固定 3 个 Tab：**配置 / 编写 / 预览**；**三个子页均提供「回主页」按钮**。
-1. **配置**：选择 5 大模型（实时应用 Token / CUDA 门控与权重提示）；上传音频（DuET 额外支持 `.mid/.midi`），**任务名自动取文件名去后缀**；设置输出目录父路径（留空则取全局默认路径）。
+1. **配置**：选择 5 大模型（**DuET** 与 **MuScriptor** 置顶并标注「自带xml」，其余模型标注「适配转xml」；实时应用 Token / CUDA 门控与权重提示）；上传音频（DuET 额外支持 `.mid/.midi`），**任务名自动取文件名去后缀**；设置输出目录父路径（留空则取全局默认路径）。
 2. **编写**：渲染对应模型专属参数与特色功能（如 MuScriptor 大小版切换、乐器约束、**SSE 实时音符块轨 Canvas**）；点击「开始运行」进入全局串行队列；退出页面后端仍继续后台串行运行。
    - **已落地 API（M3）**：`GET /api/v1/models/muscriptor/instruments`、`GET /api/v1/tasks/{id}/events`（SSE 实时流 + 断线重连历史回放）、`POST /internal/execute`、`POST /internal/cancel/{task_id}`、`POST /internal/engrave-pdf`。
 3. **预览**：左侧为本次产物**递归文件树**；顶部提供**导出成果 ZIP** 按钮；右侧支持 MIDI 音频播放 + 同步钢琴卷帘（点击试听单音）、PDF 阅读器、OSMD 五线谱、原音频播放器、JSON/CSV 文本预览。

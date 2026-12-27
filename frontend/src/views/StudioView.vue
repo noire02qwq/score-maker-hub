@@ -274,6 +274,14 @@ onBeforeUnmount(() => {
                 <template #header-extra>
                   <NSpace :size="6">
                     <NTag
+                      v-if="m.musicxml_label"
+                      :type="m.musicxml_mode === 'native' ? 'success' : 'warning'"
+                      size="tiny"
+                      :bordered="false"
+                    >
+                      {{ m.musicxml_label }}
+                    </NTag>
+                    <NTag
                       v-if="m.available"
                       :type="modelWeightsReady(m.id) ? 'success' : 'warning'"
                       size="tiny"

@@ -67,6 +67,11 @@ Python 运行时**无状态、无业务路由、无数据库连接**，仅通过
   - `/opt/venvs/aria`（`aria-amt` + `safetensors`）
 - 既彻底消除跨模型依赖冲突，又比“一模型一容器”节省大量磁盘与镜像构建开销。
 
+### 2.5 共享非推理制谱模块（`runtimes/common/midi_to_musicxml.py`）
+- 嫁接自 DuET `readable` 的纯 Python 非推理可读制谱算法（`DIV=24`、`duple_split`、`type_of`、`beam`、`Speller`、`key_alters` 与小节内临时变音记号跟踪），仅依赖标准库与 `mido`。
+- `Transkun`、`ByteDance`、`Aria-AMT` 推理结束后自动调用该模块产出 `score.musicxml` 与标准化 `notes.json`；`MuScriptor` 优先调用官方 `--format sheets`（依赖 MuseScore 4 CLI），在无头容器未安装 MuseScore 4 时自动回退至该模块（`mode="band"`）。
+- Go 调度层 `RuntimeExecutor.ExecuteStream` 在 `DuET` 任务完成后按需 best-effort 调用 `runtime-band` 的 `POST /internal/engrave-pdf` 生成可选 `score.pdf`（MuseScore 4 不存在时静默跳过，不影响任务完成）。
+
 ---
 
 ## 3. 存储与安全边界

@@ -115,6 +115,8 @@ export interface ModelSpec {
   accepted_exts: string[]
   requires_hf_token: boolean
   requires_cuda: boolean
+  musicxml_mode?: 'native' | 'adapted'
+  musicxml_label?: string
   outputs: string[]
   available: boolean
   disabled_reason?: string
