@@ -15,8 +15,6 @@ import {
   NInput,
   NProgress,
   NSpace,
-  NTabPane,
-  NTabs,
   NTag,
   NUpload,
   NUploadDragger,
@@ -27,6 +25,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { ModelSpec } from '../api/client'
 import DirectoryPickerInput from '../components/common/DirectoryPickerInput.vue'
+import AppPageHeader, { type HeaderTabItem } from '../components/layout/AppPageHeader.vue'
 import LiveNoteTrack from '../components/live/LiveNoteTrack.vue'
 import AriaForm from '../components/model-forms/AriaForm.vue'
 import ByteDanceForm from '../components/model-forms/ByteDanceForm.vue'
@@ -47,6 +46,12 @@ const activeTab = ref(String(route.query.tab || 'config'))
 const selectedFile = ref<File | null>(null)
 const uploading = ref(false)
 const starting = ref(false)
+
+const studioTabs: HeaderTabItem[] = [
+  { key: 'config', label: '配置' },
+  { key: 'compose', label: '编写' },
+  { key: 'preview', label: '预览' },
+]
 
 const acceptExts = computed(() => {
   const m = settingsStore.models.find((x) => x.id === studioStore.modelId)
@@ -174,36 +179,31 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <NCard size="small" class="smh-studio-fit">
-    <template #header>
-      <NSpace align="center" justify="space-between" style="width: 100%" wrap>
-        <NSpace align="center" :size="10">
-          <span>制作工作台</span>
-          <NTag v-if="studioStore.currentTask" size="small" :bordered="false">
-            {{ studioStore.currentTask.name }} · {{ studioStore.currentTask.model_id }}
-          </NTag>
-          <NTag v-if="studioStore.isRunning" size="small" type="info">运行中</NTag>
-          <NTag v-else-if="studioStore.isQueued" size="small" type="warning">排队中</NTag>
-          <NTag v-else-if="studioStore.currentTask?.status === 'completed'" size="small" type="success">
-            已完成
-          </NTag>
-        </NSpace>
-        <NSpace :size="8">
-          <NButton secondary size="small" @click="handleNewTask">
-            <template #icon><NIcon><AddOutline /></NIcon></template>
-            新建任务
-          </NButton>
-          <NButton secondary size="small" @click="router.push({ name: 'dashboard' })">
-            <template #icon><NIcon><HomeOutline /></NIcon></template>
-            回主页
-          </NButton>
-        </NSpace>
-      </NSpace>
-    </template>
+  <div class="smh-page-shell">
+    <AppPageHeader
+      title="制作工作台"
+      :tabs="studioTabs"
+      :active-tab="activeTab"
+      @update:active-tab="(k) => (activeTab = k)"
+    >
+      <template #right>
+        <span v-if="studioStore.currentTask" class="smh-hdr-pill">
+          {{ studioStore.currentTask.name }}
+        </span>
+        <NButton size="small" class="smh-hdr-btn" @click="handleNewTask">
+          <template #icon><NIcon><AddOutline /></NIcon></template>
+          新建
+        </NButton>
+        <NButton size="small" class="smh-hdr-btn" @click="router.push({ name: 'dashboard' })">
+          <template #icon><NIcon><HomeOutline /></NIcon></template>
+          回主页
+        </NButton>
+      </template>
+    </AppPageHeader>
 
-    <NTabs v-model:value="activeTab" type="line" animated class="smh-studio-tabs">
+    <div class="smh-studio-body">
       <!-- Tab 1: 配置 -->
-      <NTabPane name="config" tab="配置" class="smh-studio-pane">
+      <div v-if="activeTab === 'config'" class="smh-studio-pane">
         <div class="smh-config-grid">
           <div class="smh-studio-scroll">
             <div class="heti smh-prose" style="margin-bottom: 10px; font-size: 13px">
@@ -264,58 +264,62 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="smh-studio-scroll">
-            <NSpace vertical :size="14">
-              <NUpload
-                :max="1"
-                :accept="acceptExts"
-                :default-upload="false"
-                @change="handleFileChange"
-              >
-                <NUploadDragger>
-                  <div style="padding: 20px 0">
-                    <NIcon size="36" style="color: var(--smh-primary)">
-                      <CloudUploadOutline />
-                    </NIcon>
-                    <div style="font-weight: 600; margin-top: 6px">
-                      {{ selectedFile ? `已选择：${selectedFile.name}` : '点击或拖拽上传音频文件' }}
+            <NCard size="small" title="音频与输出配置">
+              <NSpace vertical :size="14">
+                <NUpload
+                  :max="1"
+                  :accept="acceptExts"
+                  :default-upload="false"
+                  @change="handleFileChange"
+                >
+                  <NUploadDragger>
+                    <div style="padding: 20px 0">
+                      <NIcon size="36" style="color: var(--smh-primary)">
+                        <CloudUploadOutline />
+                      </NIcon>
+                      <div style="font-weight: 600; margin-top: 6px">
+                        {{ selectedFile ? `已选择：${selectedFile.name}` : '点击或拖拽上传音频文件' }}
+                      </div>
+                      <div class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted); margin-top: 4px">
+                        支持格式：{{ acceptExts }}
+                      </div>
                     </div>
-                    <div class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted); margin-top: 4px">
-                      支持格式：{{ acceptExts }}
-                    </div>
+                  </NUploadDragger>
+                </NUpload>
+
+                <div>
+                  <div style="font-size: 13px; margin-bottom: 6px; font-weight: 600">
+                    本次任务名称（自动取自文件名去后缀）
                   </div>
-                </NUploadDragger>
-              </NUpload>
-
-              <div>
-                <div style="font-size: 13px; margin-bottom: 6px; font-weight: 600">
-                  本次任务名称（自动取自文件名去后缀）
+                  <NInput :value="derivedTaskName" disabled placeholder="上传音频后自动生成" />
                 </div>
-                <NInput :value="derivedTaskName" disabled placeholder="上传音频后自动生成" />
-              </div>
 
-              <div>
-                <div style="font-size: 13px; margin-bottom: 6px; font-weight: 600">
-                  输出目录父路径（留空则使用默认路径）
+                <div>
+                  <div style="font-size: 13px; margin-bottom: 6px; font-weight: 600">
+                    输出目录父路径（留空则使用默认路径）
+                  </div>
+                  <DirectoryPickerInput
+                    v-model="studioStore.outputParentDir"
+                    :placeholder="settingsStore.settings?.default_output_dir || '/data/outputs'"
+                  />
                 </div>
-                <DirectoryPickerInput
-                  v-model="studioStore.outputParentDir"
-                  :placeholder="settingsStore.settings?.default_output_dir || '/data/outputs'"
-                />
-              </div>
-            </NSpace>
+              </NSpace>
+            </NCard>
           </div>
         </div>
 
         <div class="smh-studio-footer">
-          <NButton quaternary @click="router.push({ name: 'dashboard' })">回主页</NButton>
+          <span class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted)">
+            当前模型：{{ studioStore.modelId }}
+          </span>
           <NButton type="primary" size="large" :loading="uploading" @click="handleCreateDraftAndNext">
             下一步：编写模型参数
           </NButton>
         </div>
-      </NTabPane>
+      </div>
 
       <!-- Tab 2: 编写 -->
-      <NTabPane name="compose" tab="编写" class="smh-studio-pane">
+      <div v-else-if="activeTab === 'compose'" class="smh-studio-pane">
         <div class="smh-studio-scroll">
           <NSpace vertical :size="14">
             <NAlert v-if="!studioStore.currentTask" type="info" :bordered="false">
@@ -389,7 +393,9 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="smh-studio-footer">
-          <NButton quaternary @click="router.push({ name: 'dashboard' })">回主页</NButton>
+          <span class="smh-mono" style="font-size: 12px; color: var(--smh-text-muted)">
+            {{ studioStore.currentTask ? `任务：${studioStore.currentTask.name}` : '未创建任务' }}
+          </span>
           <NSpace :size="10">
             <NButton
               v-if="studioStore.currentTask?.status === 'completed'"
@@ -421,10 +427,10 @@ onBeforeUnmount(() => {
             </NButton>
           </NSpace>
         </div>
-      </NTabPane>
+      </div>
 
       <!-- Tab 3: 预览 -->
-      <NTabPane name="preview" tab="预览" class="smh-studio-pane">
+      <div v-else class="smh-studio-pane">
         <NAlert v-if="!studioStore.currentTask" type="info" :bordered="false" style="flex: 0 0 auto">
           尚未选择任务，请从主页/管理页打开已完成任务，或在「配置」「编写」中运行任务。
         </NAlert>
@@ -433,55 +439,34 @@ onBeforeUnmount(() => {
           :task-id="studioStore.currentTask.id"
           :task-name="studioStore.currentTask.name"
         />
-        <div class="smh-studio-footer">
-          <NButton quaternary @click="router.push({ name: 'dashboard' })">回主页</NButton>
-        </div>
-      </NTabPane>
-    </NTabs>
-  </NCard>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.smh-studio-fit {
+.smh-page-shell {
   height: 100%;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  overflow: hidden;
 }
 
-.smh-studio-fit :deep(.n-card__content) {
+.smh-studio-body {
   flex: 1 1 0;
   min-height: 0;
+  padding: 14px 18px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.smh-studio-tabs {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.smh-studio-tabs :deep(.n-tabs-nav) {
-  flex: 0 0 auto;
-}
-
-.smh-studio-tabs :deep(.n-tabs-pane-wrapper) {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.smh-studio-tabs :deep(.n-tab-pane) {
+.smh-studio-pane {
   flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-top: 10px;
 }
 
 .smh-config-grid {
@@ -506,7 +491,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding-top: 10px;
-  margin-top: 8px;
+  margin-top: 10px;
   border-top: 1px solid var(--smh-border);
 }
 

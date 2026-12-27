@@ -4,6 +4,7 @@ import { NButton, NCard, NEmpty, NIcon, NProgress, NSpace, NStatistic, NTag } fr
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Task } from '../api/client'
+import AppPageHeader from '../components/layout/AppPageHeader.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useTasksStore } from '../stores/tasks'
 
@@ -26,7 +27,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="smh-dashboard-fit">
+  <div class="smh-page-shell">
+    <AppPageHeader title="主页看板" />
+    <div class="smh-dashboard-fit">
     <NCard class="smh-hero" size="small">
       <div class="smh-hero-inner">
         <div>
@@ -159,16 +162,25 @@ onBeforeUnmount(() => {
         <NTag type="info"> 默认端口：<span class="smh-mono">947</span> </NTag>
       </NSpace>
     </NCard>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.smh-dashboard-fit {
+.smh-page-shell {
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-dashboard-fit {
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-height: 0;
+  padding: 14px 18px;
   overflow: hidden;
 }
 

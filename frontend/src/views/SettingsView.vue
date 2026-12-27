@@ -27,6 +27,7 @@ import {
 import { h, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { WeightStatus } from '../api/client'
 import DirectoryPickerInput from '../components/common/DirectoryPickerInput.vue'
+import AppPageHeader from '../components/layout/AppPageHeader.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useThemeStore, type ThemeMode } from '../stores/theme'
 
@@ -283,7 +284,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <NSpace vertical :size="16">
+  <div class="smh-page-shell">
+    <AppPageHeader title="系统设置" />
+    <div class="smh-settings-scroll">
+      <NSpace vertical :size="16">
     <NCard id="theme" title="外观主题">
       <NSpace vertical :size="12">
         <NRadioGroup :value="themeStore.mode" @update:value="handleThemeChange">
@@ -547,10 +551,26 @@ onBeforeUnmount(() => {
       </div>
       <NDataTable :columns="columns" :data="settingsStore.weights" :bordered="false" size="small" />
     </NCard>
-  </NSpace>
+      </NSpace>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+.smh-page-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.smh-settings-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px;
+}
+
 .smh-swatch-group {
   display: inline-flex;
   align-items: center;

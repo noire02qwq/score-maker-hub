@@ -13,12 +13,8 @@ import {
   NButton,
   NIcon,
   NLayout,
-  NLayoutContent,
-  NLayoutHeader,
   NLayoutSider,
   NMenu,
-  NSpace,
-  NTag,
   type MenuOption,
 } from 'naive-ui'
 import { computed, h, onMounted, ref, type Component } from 'vue'
@@ -50,8 +46,12 @@ const menuOptions: MenuOption[] = [
 ]
 
 const activeKey = computed(() => String(route.name || 'dashboard'))
-const pageTitle = computed(() => String(route.meta.title || '主页看板'))
-const isScrollPage = computed(() => route.name === 'settings')
+const backendStatusText = computed(() =>
+  backendOnline.value ? `后端在线 · ${health.value?.storage.mode || 'mysql'}` : '后端未连接',
+)
+const themeShortLabel = computed(() =>
+  themeStore.resolved === 'yamaha-montage' ? 'Montage M8x' : 'Nord Stage 4',
+)
 
 function toggleCollapse() {
   collapsed.value = !collapsed.value
@@ -90,7 +90,7 @@ onMounted(() => {
       collapse-mode="width"
       :collapsed="collapsed"
       :collapsed-width="64"
-      :width="220"
+      :width="216"
       class="smh-sider"
     >
       <div class="smh-led-bar" />
@@ -108,52 +108,59 @@ onMounted(() => {
         @update:value="handleMenuSelect"
       />
 
-      <div class="smh-sider-footer">
-        <NButton
-          quaternary
-          block
-          :aria-label="collapsed ? '展开侧边栏' : '收起侧边栏'"
-          @click="toggleCollapse"
-        >
-          <template #icon>
-            <NIcon>
-              <ChevronForwardOutline v-if="collapsed" />
-              <ChevronBackOutline v-else />
-            </NIcon>
-          </template>
-          <span v-if="!collapsed">收起导航</span>
-        </NButton>
-      </div>
-    </NLayoutSider>
+      <div class="smh-sider-footer" :class="{ 'is-collapsed': collapsed }">
+        <!-- 后端状态 -->
+        <div class="smh-sider-status" :title="backendStatusText">
+          <span class="smh-status-dot" :class="backendOnline ? 'is-online' : 'is-offline'" />
+          <span v-if="!collapsed" class="smh-status-text">{{ backendStatusText }}</span>
+        </div>
 
-    <NLayout>
-      <NLayoutHeader bordered class="smh-header">
-        <span class="smh-header-title">{{ pageTitle }}</span>
-        <NSpace align="center" :size="12">
-          <NTag
-            :type="backendOnline ? 'success' : 'warning'"
-            size="small"
-            round
-            class="smh-header-tag"
-          >
-            {{ backendOnline ? `后端在线 · ${health?.storage.mode || 'mysql'}` : '后端未连接' }}
-          </NTag>
-          <NTag
-            size="small"
-            round
-            :bordered="false"
-            :type="themeStore.isDark ? 'info' : 'error'"
-            class="smh-header-tag"
-          >
-            {{ themeStore.resolved === 'yamaha-montage' ? 'Yamaha Montage M8x' : 'Nord Stage 4' }}
-          </NTag>
+        <!-- 主题状态 + 切换 -->
+        <div v-if="!collapsed" class="smh-sider-theme-row" :title="`当前主题：${themeShortLabel}`">
+          <span class="smh-status-text">{{ themeShortLabel }}</span>
+          <div class="smh-sider-icon-actions">
+            <NButton
+              quaternary
+              circle
+              size="small"
+              class="smh-sider-icon-btn"
+              :title="themeStore.isDark ? '切换至 Nord Stage 4（浅色）' : '切换至 Yamaha Montage M8x（深色）'"
+              aria-label="切换明暗主题"
+              @click="handleQuickThemeToggle"
+            >
+              <template #icon>
+                <NIcon>
+                  <SunnyOutline v-if="themeStore.isDark" />
+                  <MoonOutline v-else />
+                </NIcon>
+              </template>
+            </NButton>
+            <NButton
+              quaternary
+              circle
+              size="small"
+              class="smh-sider-icon-btn"
+              title="收起导航"
+              aria-label="收起侧边栏"
+              @click="toggleCollapse"
+            >
+              <template #icon>
+                <NIcon><ChevronBackOutline /></NIcon>
+              </template>
+            </NButton>
+          </div>
+        </div>
+
+        <!-- 收起态：纯图标堆叠 -->
+        <template v-else>
           <NButton
             quaternary
             circle
-            class="smh-header-btn"
-            :title="themeStore.isDark ? '切换至 Nord Stage 4（浅色）' : '切换至 Yamaha Montage M8x（深色）'"
-            @click="handleQuickThemeToggle"
+            size="small"
+            class="smh-sider-icon-btn"
+            :title="`当前：${themeShortLabel}（点击切换）`"
             aria-label="切换明暗主题"
+            @click="handleQuickThemeToggle"
           >
             <template #icon>
               <NIcon>
@@ -162,15 +169,27 @@ onMounted(() => {
               </NIcon>
             </template>
           </NButton>
-        </NSpace>
-      </NLayoutHeader>
+          <NButton
+            quaternary
+            circle
+            size="small"
+            class="smh-sider-icon-btn"
+            title="展开导航"
+            aria-label="展开侧边栏"
+            @click="toggleCollapse"
+          >
+            <template #icon>
+              <NIcon><ChevronForwardOutline /></NIcon>
+            </template>
+          </NButton>
+        </template>
+      </div>
+    </NLayoutSider>
 
-      <NLayoutContent
-        :class="['smh-content', isScrollPage ? 'smh-content--scroll' : 'smh-content--fit']"
-        :native-scrollbar="false"
-      >
+    <NLayout>
+      <div class="smh-main-viewport">
         <router-view />
-      </NLayoutContent>
+      </div>
     </NLayout>
   </NLayout>
 </template>
@@ -179,7 +198,7 @@ onMounted(() => {
 .smh-sider {
   display: flex;
   flex-direction: column;
-  background: var(--smh-sider-bg);
+  background: var(--smh-sider-bg) !important;
 }
 
 .smh-sider :deep(.n-layout-sider-scroll-container) {
@@ -190,7 +209,7 @@ onMounted(() => {
 }
 
 .smh-brand {
-  height: 56px;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -214,58 +233,89 @@ onMounted(() => {
 
 .smh-sider-footer {
   margin-top: auto;
-  padding: 10px;
+  padding: 10px 12px;
   border-top: 1px solid var(--smh-sider-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.smh-sider-footer :deep(.n-button) {
+.smh-sider-footer.is-collapsed {
+  align-items: center;
+  padding: 10px 0;
+}
+
+.smh-sider-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.16);
   color: var(--smh-sider-text);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
-.smh-header {
-  height: 56px;
-  padding: 0 20px;
+.smh-sider-footer.is-collapsed .smh-sider-status {
+  padding: 6px;
+  justify-content: center;
+}
+
+.smh-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.smh-status-dot.is-online {
+  background: #4ade80;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.8);
+}
+
+.smh-status-dot.is-offline {
+  background: #fbbf24;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.7);
+}
+
+.smh-status-text {
+  color: var(--smh-sider-text);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.92;
+}
+
+.smh-sider-theme-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--smh-header-bg);
-  color: var(--smh-header-text);
-  border-bottom: 1px solid var(--smh-sider-border);
+  gap: 6px;
+  padding-left: 4px;
 }
 
-.smh-header-title {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--smh-header-text);
+.smh-sider-icon-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
-.smh-header-btn {
-  color: var(--smh-header-text);
+.smh-sider-icon-btn {
+  color: var(--smh-sider-text);
 }
 
-html[data-theme='nord-stage'] .smh-header-tag {
-  background: rgba(255, 255, 255, 0.94);
+.smh-sider-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
-.smh-content {
-  height: calc(100vh - 56px);
-  background: var(--smh-bg);
-}
-
-.smh-content--scroll {
-  overflow-y: auto;
-  padding: 20px;
-}
-
-.smh-content--fit {
-  overflow: hidden;
-  padding: 14px 18px;
-}
-
-.smh-content--fit :deep(.n-layout-scroll-container) {
-  height: 100%;
+.smh-main-viewport {
+  height: 100vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--smh-bg);
 }
 </style>
