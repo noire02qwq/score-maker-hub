@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -102,8 +105,10 @@ func NewDefaultApp() *App {
 
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
-	if err := a.StartBackend(ctx, "127.0.0.1:0"); err != nil {
-		log.Printf("[desktop] failed to start embedded backend: %v", err)
+	if a.GetApiBase() == "" {
+		if err := a.StartBackend(ctx, "127.0.0.1:0"); err != nil {
+			log.Printf("[desktop] failed to start embedded backend: %v", err)
+		}
 	}
 	if a.supervisor != nil {
 		a.supervisor.Start()
@@ -144,6 +149,9 @@ func (a *App) Shutdown(ctx context.Context) {
 }
 
 func (a *App) StartBackend(ctx context.Context, listenAddr string) error {
+	if a.GetApiBase() != "" {
+		return nil
+	}
 	for _, dir := range []string{a.paths.DataDir, a.paths.UploadsDir, a.paths.OutputsDir, a.paths.ModelsDir, a.paths.VenvsDir} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return fmt.Errorf("mkdir %s: %w", dir, err)
@@ -215,6 +223,33 @@ func (a *App) StartBackend(ctx context.Context, listenAddr string) error {
 	return nil
 }
 
+// APIProxyHandler forwards /api/* requests from Wails AssetServer to the embedded Kratos backend.
+func (a *App) APIProxyHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") {
+			http.NotFound(w, r)
+			return
+		}
+		base := a.GetApiBase()
+		if base == "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"error":"embedded backend not ready"}`))
+			return
+		}
+		target, err := url.Parse(base)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte(`{"error":"invalid embedded backend address"}`))
+			return
+		}
+		proxy := httputil.NewSingleHostReverseProxy(target)
+		proxy.FlushInterval = -1
+		proxy.ServeHTTP(w, r)
+	})
+}
+
 // GetApiBase is bound to frontend window.go.main.App.GetApiBase().
 func (a *App) GetApiBase() string {
 	a.mu.RLock()
@@ -275,25 +310,13 @@ func (a *App) RunDiagnostics() DiagnosticsReport {
 	// Read-only GPU probe
 	nvidiaOK := false
 	if _, err := exec.LookPath("nvidia-smi"); err == nil {
-		nvidiaOK = exec.Command("nvidia-smi", "-L").Run() == nil
+		cmd := exec.Command("nvidia-smi", "-L")
+		configureProcessGroup(cmd)
+		nvidiaOK = cmd.Run() == nil
 	}
 
-	// ffmpeg
-	ffmpegPath := ""
-	if p, err := exec.LookPath("ffmpeg"); err == nil {
-		ffmpegPath = p
-	} else {
-		for _, cand := range []string{
-			filepath.Join(a.paths.ToolsDir, "ffmpeg", "ffmpeg.exe"),
-			filepath.Join(a.paths.ToolsDir, "ffmpeg", "bin", "ffmpeg.exe"),
-			filepath.Join(a.paths.ToolsDir, "ffmpeg", "ffmpeg"),
-		} {
-			if fileExists(cand) {
-				ffmpegPath = cand
-				break
-			}
-		}
-	}
+	// ffmpeg (prefer bundled ResourceDir/tools, then ToolsDir, then PATH)
+	ffmpegPath := findToolInAppDirs(a.paths, []string{"ffmpeg/ffmpeg.exe", "ffmpeg/bin/ffmpeg.exe", "ffmpeg/ffmpeg"}, "ffmpeg")
 	items = append(items, DiagnosticItem{
 		ID:       "ffmpeg",
 		Label:    "ffmpeg",
@@ -304,20 +327,7 @@ func (a *App) RunDiagnostics() DiagnosticsReport {
 	})
 
 	// uv
-	uvPath := ""
-	if p, err := exec.LookPath("uv"); err == nil {
-		uvPath = p
-	} else {
-		for _, cand := range []string{
-			filepath.Join(a.paths.ToolsDir, "uv", "uv.exe"),
-			filepath.Join(a.paths.ToolsDir, "uv", "uv"),
-		} {
-			if fileExists(cand) {
-				uvPath = cand
-				break
-			}
-		}
-	}
+	uvPath := findToolInAppDirs(a.paths, []string{"uv/uv.exe", "uv/uv"}, "uv")
 	items = append(items, DiagnosticItem{
 		ID:       "uv",
 		Label:    "uv (Python Manager)",
@@ -373,7 +383,9 @@ func (a *App) RunDiagnostics() DiagnosticsReport {
 
 	// Also allow smh-setup --json to augment/confirm when present
 	if fileExists(a.paths.SetupExe) {
-		out, err := exec.Command(a.paths.SetupExe, "check", "--json", "--install-dir", a.paths.InstallDir, "--data-root", a.paths.DataRoot).Output()
+		cmd := exec.Command(a.paths.SetupExe, "check", "--json", "--install-dir", a.paths.InstallDir, "--data-root", a.paths.DataRoot)
+		configureProcessGroup(cmd)
+		out, err := cmd.Output()
 		if err == nil {
 			var parsed DiagnosticsReport
 			if json.Unmarshal(out, &parsed) == nil && len(parsed.Items) > 0 {
@@ -416,6 +428,7 @@ func (a *App) RunRepair(torchBackend, mirror string) RepairResult {
 		"--torch-backend", torchBackend,
 		"--mirror", mirror,
 	)
+	configureProcessGroup(cmd)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return RepairResult{
@@ -432,6 +445,21 @@ func (a *App) RunRepair(torchBackend, mirror string) RepairResult {
 		OK:     true,
 		Output: string(out),
 	}
+}
+
+func findToolInAppDirs(paths DesktopPaths, relPaths []string, lookName string) string {
+	for _, root := range []string{paths.ResourceDir, paths.DataRoot} {
+		for _, rel := range relPaths {
+			cand := filepath.Join(root, "tools", filepath.FromSlash(rel))
+			if fileExists(cand) {
+				return cand
+			}
+		}
+	}
+	if p, err := exec.LookPath(lookName); err == nil {
+		return p
+	}
+	return ""
 }
 
 func statusIf(ok bool, yes, no string) string {

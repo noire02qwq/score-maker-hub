@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -23,6 +24,14 @@ func TestDesktopAppEmbeddedBackendLifecycle(t *testing.T) {
 	base := app.GetApiBase()
 	if base == "" {
 		t.Fatal("expected non-empty GetApiBase()")
+	}
+
+	// StartBackend must be idempotent when already started
+	if err := app.StartBackend(ctx, "127.0.0.1:0"); err != nil {
+		t.Fatalf("second StartBackend should be idempotent, got: %v", err)
+	}
+	if app.GetApiBase() != base {
+		t.Fatalf("expected apiBase %q to remain unchanged, got %q", base, app.GetApiBase())
 	}
 
 	client := &http.Client{Timeout: 3 * time.Second}
@@ -61,6 +70,36 @@ func TestDesktopAppEmbeddedBackendLifecycle(t *testing.T) {
 	}
 	if settings["locale"] != "zh-CN" {
 		t.Fatalf("expected default locale zh-CN, got %v", settings["locale"])
+	}
+
+	// Verify /api/v1/models/weights returns all 7 model weights
+	resp3, err := client.Get(base + "/api/v1/models/weights")
+	if err != nil {
+		t.Fatalf("GET /models/weights: %v", err)
+	}
+	defer resp3.Body.Close()
+	if resp3.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 from /models/weights, got %d", resp3.StatusCode)
+	}
+	var weightsPayload struct {
+		Weights []map[string]any `json:"weights"`
+	}
+	if err := json.NewDecoder(resp3.Body).Decode(&weightsPayload); err != nil {
+		t.Fatal(err)
+	}
+	if len(weightsPayload.Weights) != 7 {
+		t.Fatalf("expected 7 model weights, got %d", len(weightsPayload.Weights))
+	}
+
+	// Verify AssetServer APIProxyHandler serves /api/v1/health and /api/v1/models/weights
+	proxy := app.APIProxyHandler()
+	for _, route := range []string{"/api/v1/health", "/api/v1/models/weights"} {
+		req := httptest.NewRequest(http.MethodGet, route, nil)
+		rec := httptest.NewRecorder()
+		proxy.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("APIProxyHandler %s returned %d: %s", route, rec.Code, rec.Body.String())
+		}
 	}
 
 	// Verify diagnostics returns structured report

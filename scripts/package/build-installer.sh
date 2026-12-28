@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build native macOS (.pkg) or Linux (.deb / .rpm via nfpm) installer (system default paths)
+# Build native macOS (.dmg) or Linux (.deb / .rpm via nfpm) installer
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,6 +8,8 @@ source "${SCRIPT_DIR}/../lib/common.sh"
 
 VERSION="0.2.0"
 SKIP_DESKTOP=0
+SKIP_FRONTEND=0
+SKIP_BUNDLE_TOOLS=0
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -17,6 +19,14 @@ while [ "$#" -gt 0 ]; do
       ;;
     --skip-desktop-build|-SkipDesktopBuild)
       SKIP_DESKTOP=1
+      shift
+      ;;
+    --skip-frontend-build|-SkipFrontendBuild)
+      SKIP_FRONTEND=1
+      shift
+      ;;
+    --skip-bundle-tools|-SkipBundleTools)
+      SKIP_BUNDLE_TOOLS=1
       shift
       ;;
     *)
@@ -34,7 +44,15 @@ case "${ARCH_NAME}" in
 esac
 
 if [ "${SKIP_DESKTOP}" -eq 0 ]; then
-  "${SCRIPT_DIR}/build-desktop.sh" --version "${VERSION}"
+  DESKTOP_ARGS="--version ${VERSION}"
+  if [ "${SKIP_FRONTEND}" -eq 1 ]; then
+    DESKTOP_ARGS="${DESKTOP_ARGS} --skip-frontend-build"
+  fi
+  if [ "${SKIP_BUNDLE_TOOLS}" -eq 1 ]; then
+    DESKTOP_ARGS="${DESKTOP_ARGS} --skip-bundle-tools"
+  fi
+  # shellcheck disable=SC2086
+  "${SCRIPT_DIR}/build-desktop.sh" ${DESKTOP_ARGS}
 fi
 
 DIST_ROOT="${SMH_REPO_ROOT}/dist/desktop/${OS_NAME}-${ARCH_NAME}"
@@ -43,26 +61,26 @@ RELEASE_DIR="${SMH_REPO_ROOT}/releases/v${VERSION}"
 mkdir -p "${OUT_DIR}" "${RELEASE_DIR}"
 
 if [ "${OS_NAME}" = "darwin" ]; then
-  APP_STAGE="${OUT_DIR}/ScoreMakerHub.app"
-  rm -rf "${APP_STAGE}"
+  DMG_STAGE="${OUT_DIR}/dmg-root"
+  APP_STAGE="${DMG_STAGE}/ScoreMakerHub.app"
+  rm -rf "${DMG_STAGE}"
   mkdir -p "${APP_STAGE}/Contents/MacOS" "${APP_STAGE}/Contents/Resources"
   cp "${DIST_ROOT}/bin/ScoreMakerHub" "${APP_STAGE}/Contents/MacOS/ScoreMakerHub"
   cp "${DIST_ROOT}/bin/smh-setup" "${APP_STAGE}/Contents/MacOS/smh-setup"
   chmod +x "${APP_STAGE}/Contents/MacOS/ScoreMakerHub" "${APP_STAGE}/Contents/MacOS/smh-setup"
-  chmod +x "${SMH_REPO_ROOT}/installer/macos/scripts/postinstall"
   cp -R "${DIST_ROOT}/runtimes" "${APP_STAGE}/Contents/Resources/runtimes"
+  if [ -d "${DIST_ROOT}/tools" ]; then
+    cp -R "${DIST_ROOT}/tools" "${APP_STAGE}/Contents/Resources/tools"
+  fi
   cp "${SMH_REPO_ROOT}/installer/macos/Info.plist" "${APP_STAGE}/Contents/Info.plist"
+  ln -s /Applications "${DMG_STAGE}/Applications"
 
-  COMP_PKG="${OUT_DIR}/ScoreMakerHub-component.pkg"
-  OUT_PKG="${OUT_DIR}/ScoreMakerHub-${VERSION}-macos-${ARCH_NAME}.pkg"
-  pkgbuild --root "${APP_STAGE}" --install-location "/Applications/ScoreMakerHub.app" \
-    --identifier "com.scoremakerhub.desktop" --version "${VERSION}" \
-    --scripts "${SMH_REPO_ROOT}/installer/macos/scripts" "${COMP_PKG}"
-  productbuild --distribution "${SMH_REPO_ROOT}/installer/macos/distribution.xml" \
-    --resources "${SMH_REPO_ROOT}" --package-path "${OUT_DIR}" "${OUT_PKG}"
-  rm -f "${COMP_PKG}"
-  cp -f "${OUT_PKG}" "${RELEASE_DIR}/"
-  echo "macOS 安装包已生成: ${OUT_PKG} (并已同步至 ${RELEASE_DIR}/)"
+  OUT_DMG="${OUT_DIR}/ScoreMakerHub-${VERSION}-macos-${ARCH_NAME}.dmg"
+  rm -f "${OUT_DMG}"
+  hdiutil create -volname "Score Maker Hub" -srcfolder "${DMG_STAGE}" -ov -format UDZO "${OUT_DMG}"
+  rm -rf "${DMG_STAGE}"
+  cp -f "${OUT_DMG}" "${RELEASE_DIR}/"
+  echo "macOS 安装包已生成: ${OUT_DMG} (并已同步至 ${RELEASE_DIR}/)"
   exit 0
 fi
 

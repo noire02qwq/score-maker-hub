@@ -9,7 +9,7 @@
 **score-maker-hub（聚合扒谱工作台）**聚合 **DuET / MuScriptor / Transkun V2 / ByteDance Piano / Aria-AMT** 五大开源扒谱模型，同时支持两种运行与交付形态：
 
 - **Docker 5 容器本地服务**（默认入口 `http://localhost:947`）：`frontend`（`:947→:80`）、`backend`（`:24000→:8000`）、`mysql`（`127.0.0.1:24306→:3306`）、`runtime-band`（`:24201→:8201`）、`runtime-piano`（`:24202→:8202`）。
-- **Wails v2 原生桌面安装包**（目标平台：Windows `amd64` 自定义目录 NSIS `.exe`、macOS `arm64`/`amd64` 默认 `.pkg`、Linux Debian `.deb` 与 Fedora `.rpm`）：内嵌 `frontend/dist` + 进程内 Go Kratos + SQLite WAL + 受管本地 Python 子进程。
+- **Wails v2 原生桌面安装包**（目标平台：Windows `amd64` 自定义目录 NSIS `.exe`、macOS `arm64`/`amd64` `.dmg`、Linux Debian `.deb` 与 Fedora `.rpm`）：内嵌 `frontend/dist` + 进程内 Go Kratos（`AssetServer.Handler` `/api/*` 代理 + 启动前 `StartBackend`）+ SQLite WAL + 受管本地 Python 子进程 + 内置 `uv` / LGPL `ffmpeg` / Windows WebView2 引导器。
 
 ---
 

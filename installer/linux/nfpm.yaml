@@ -37,6 +37,9 @@ contents:
   - src: "${LINUX_DIST_ROOT}/runtimes"
     dst: "/opt/score-maker-hub/runtimes"
     type: tree
+  - src: "${LINUX_DIST_ROOT}/tools"
+    dst: "/opt/score-maker-hub/tools"
+    type: tree
   - src: "installer/linux/launcher.sh"
     dst: "/usr/bin/score-maker-hub"
     file_info:
