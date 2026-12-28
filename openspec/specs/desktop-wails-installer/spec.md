@@ -12,6 +12,7 @@
 ## 2. 桌面应用架构（`desktop/`）
 
 - **外壳**：**Wails v2**（Go + 系统原生 WebView），内嵌 `frontend/dist`。
+- **Windows 文件框焦点**：制作页 `<input type="file">` 与 `SelectDirectory` 原生对话框会禁用宿主窗口。桌面端必须在窗口禁用期间忽略 WebView `MoveFocus` 失败，禁止因此 `os.Exit`；GUI 模式将致命栈写入 `<DataRoot>/logs/desktop.log`。
 - **后端**：在 `wails.Run` 之前幂等启动进程内 Go Kratos HTTP/SSE 服务，**仅绑定 `127.0.0.1:<port>`**，存储模式默认为 `sqlite`（`modernc.org/sqlite` + `pressly/goose` v3 自动迁移），并在 `AssetServer.Handler` 挂载 `/api/*` 反向代理作为同源兜底。
 - **Wails 原生绑定方法**（与 `frontend/src/api/client.ts` 已对接，前端启动时通过 `await initApiBase()` 异步等待 `GetApiBase()` Promise）：
   - `GetApiBase() string`：返回进程内后端回环地址（如 `http://127.0.0.1:24000`）。
@@ -100,4 +101,5 @@
 
 - `smh-setup` 单元测试：模拟 `os-release`（Debian 12 / Ubuntu 24.04 / Fedora 40）、路径生成、缺失依赖判定与只读 GPU 探测逻辑。
 - Wails 桌面启动与退出冒烟：SQLite 自动迁移、回环 API 可达、`SelectDirectory` / `OpenInFileManager` 可用、退出后无残留 Python 子进程。
+- Windows 桌面端打开音频上传文件框或目录选择框后，进程保持运行；`go-webview2` 焦点修补由 `TestFocusNilControllerDoesNotPanicOrExit` 覆盖。
 - 各平台构建验证：打包脚本同时具备 `.ps1` 与 `.sh` 双端版本；Windows 安装器支持自定义非默认目录（含中文/空格路径回归）；macOS `.pkg` 默认安装至 `/Applications` 可正常启动；Debian `.deb`（`apt install`）与 Fedora `.rpm`（`dnf install`）默认安装并自动拉起依赖补装。

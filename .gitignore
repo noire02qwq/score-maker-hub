@@ -70,6 +70,7 @@ desktop/build/bin/
 releases/
 *.exe
 *.dll
+!desktop/third_party/go-webview2/**/*.dll
 *.so
 *.dylib
 *.test

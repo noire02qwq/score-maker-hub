@@ -4,6 +4,11 @@ go 1.25
 
 replace github.com/noire02qwq/score-maker-hub/backend => ../backend
 
+// Patched locally: WebView2 159+ can return E_INVALIDARG from MoveFocus while a
+// native file/directory dialog disables the host window. Upstream Focus() treats
+// that as fatal and calls os.Exit(1), which looks like a crash after audio upload.
+replace github.com/wailsapp/go-webview2 v1.0.22 => ./third_party/go-webview2
+
 require (
 	github.com/go-kratos/kratos/v2 v2.9.2
 	github.com/noire02qwq/score-maker-hub/backend v0.0.0
