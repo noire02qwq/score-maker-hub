@@ -27,6 +27,6 @@ RUN set -eux; \
     curl -fSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -o /tmp/go.tar.gz; \
     tar -C /usr/local -xzf /tmp/go.tar.gz; \
     rm -f /tmp/go.tar.gz; \
-    go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+    GOBIN=/usr/local/bin go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
 
 WORKDIR /workspace
