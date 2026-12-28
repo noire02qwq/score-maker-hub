@@ -9,7 +9,24 @@ import (
 
 // WriteDesktopConfig creates the platform desktop config.yaml inside DataRoot.
 func WriteDesktopConfig(layout Layout, mirror string) error {
-	for _, dir := range []string{layout.DataDir, layout.UploadsDir, layout.OutputsDir, layout.ModelsDir, layout.VenvsDir, layout.ToolsDir} {
+	dirs := []string{
+		layout.DataDir,
+		layout.UploadsDir,
+		layout.OutputsDir,
+		layout.ModelsDir,
+		layout.RuntimeEnv,
+		layout.PythonDir,
+		layout.PythonBinDir,
+		layout.VenvsDir,
+		filepath.Join(layout.CacheDir, "uv"),
+		filepath.Join(layout.CacheDir, "pip"),
+		layout.TmpDir,
+		layout.ToolsDir,
+	}
+	for _, dir := range dirs {
+		if dir == "" {
+			continue
+		}
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return fmt.Errorf("create dir %s: %w", dir, err)
 		}
@@ -34,6 +51,7 @@ paths:
   default_output_dir: "%s"
   host_output_root: "%s"
   host_models_root: "%s"
+  runtime_env_dir: "%s"
 hf:
   token: ""
   endpoint: "%s"
@@ -50,10 +68,31 @@ max_upload_mb: 512
 		toSlash(layout.OutputsDir),
 		toSlash(layout.OutputsDir),
 		toSlash(layout.ModelsDir),
+		toSlash(layout.RuntimeEnv),
 		endpoint,
 	)
 	if err := os.MkdirAll(filepath.Dir(layout.ConfigPath), 0o755); err != nil {
 		return err
 	}
 	return os.WriteFile(layout.ConfigPath, []byte(content), 0o644)
+}
+
+// ReadRuntimeEnvDirFromConfig parses paths.runtime_env_dir from config.yaml using stdlib only.
+func ReadRuntimeEnvDirFromConfig(configPath string) string {
+	raw, err := os.ReadFile(configPath)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "runtime_env_dir:") {
+			continue
+		}
+		val := strings.TrimSpace(strings.TrimPrefix(trimmed, "runtime_env_dir:"))
+		val = strings.Trim(val, `"'`)
+		if val != "" {
+			return filepath.Clean(val)
+		}
+	}
+	return ""
 }

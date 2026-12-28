@@ -70,7 +70,7 @@
 
 | 平台 | 架构 | 主交付物 | 安装方式与系统集成 |
 | --- | --- | --- | --- |
-| **Windows** | `amd64` | `ScoreMakerHub-Setup-<ver>-windows-amd64.exe`（NSIS GUI） | **支持自定义安装目录**（`<InstallDir>`）；内置 `uv`/`ffmpeg`/WebView2 引导器，组件页可选「安装时初始化 5 个 Python 推理环境」 |
+| **Windows** | `amd64` | `ScoreMakerHub-Setup-<ver>-windows-amd64.exe`（NSIS GUI） | **支持浏览自定义程序安装目录**（`<InstallDir>`）与**独立自定义 Python/依赖目录**（`<RuntimeEnvDir>`）；`smh-setup` 强制将 `UV_PYTHON_INSTALL_DIR`、`UV_PYTHON_BIN_DIR`、`UV_CACHE_DIR`、`PIP_CACHE_DIR`、`TMP`/`TEMP` 隔离至 `<RuntimeEnvDir>` 并自动将 `<RuntimeEnvDir>/bin`、`tools/uv`、`tools/ffmpeg` 注册到用户 `PATH`（卸载自动移除） |
 | **macOS** | `arm64` / `amd64` | `ScoreMakerHub-<ver>-macos-<arch>.dmg`（`hdiutil` UDZO） | 拖拽至 `/Applications/ScoreMakerHub.app`；内置 `uv`（及可选 `ffmpeg`）；数据落入 `~/Library/Application Support/ScoreMakerHub/` |
 | **Linux (Debian/Ubuntu)** | `amd64` / `arm64` | `score-maker-hub_<ver>_<arch>.deb`（`nfpm`） | **系统默认安装**至 `/opt/score-maker-hub/` + `.desktop` + `/usr/bin/score-maker-hub`；内置 `uv` 与 LGPL `ffmpeg`（`amd64`）；支持 `build-linux-docker.{ps1,sh}` 本地构建 |
 | **Linux (Fedora/RHEL)** | `amd64` / `arm64` | `score-maker-hub-<ver>.<arch>.rpm`（`nfpm`） | **系统默认安装**至 `/opt/score-maker-hub/` + `.desktop` + `/usr/bin/score-maker-hub`；内置 `uv` 与 LGPL `ffmpeg`（`amd64`）；支持 `build-linux-docker.{ps1,sh}` 本地构建 |

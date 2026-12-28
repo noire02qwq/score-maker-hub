@@ -45,6 +45,7 @@ func (s *RuntimeSupervisor) buildEnv(role, port string) []string {
 	env := os.Environ()
 	pathKey := "PATH"
 	extraPath := []string{
+		s.paths.PythonBinDir,
 		filepath.Join(s.paths.ResourceDir, "tools", "ffmpeg"),
 		filepath.Join(s.paths.ResourceDir, "tools", "ffmpeg", "bin"),
 		filepath.Join(s.paths.ResourceDir, "tools", "uv"),

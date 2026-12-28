@@ -100,6 +100,11 @@ func NewDefaultApp() *App {
 		os.Getenv("SMH_INSTALL_DIR"),
 		os.Getenv("SMH_DATA_ROOT"),
 	)
+	customRtEnv := os.Getenv("SMH_RUNTIME_ENV_DIR")
+	if strings.TrimSpace(customRtEnv) == "" {
+		customRtEnv = ReadRuntimeEnvDirFromConfig(paths.ConfigPath)
+	}
+	paths = ApplyRuntimeEnvDir(paths, customRtEnv)
 	return NewApp(paths)
 }
 
@@ -383,7 +388,7 @@ func (a *App) RunDiagnostics() DiagnosticsReport {
 
 	// Also allow smh-setup --json to augment/confirm when present
 	if fileExists(a.paths.SetupExe) {
-		cmd := exec.Command(a.paths.SetupExe, "check", "--json", "--install-dir", a.paths.InstallDir, "--data-root", a.paths.DataRoot)
+		cmd := exec.Command(a.paths.SetupExe, "check", "--json", "--install-dir", a.paths.InstallDir, "--data-root", a.paths.DataRoot, "--runtime-env-dir", a.paths.RuntimeEnv)
 		configureProcessGroup(cmd)
 		out, err := cmd.Output()
 		if err == nil {
@@ -425,6 +430,7 @@ func (a *App) RunRepair(torchBackend, mirror string) RepairResult {
 		"repair",
 		"--install-dir", a.paths.InstallDir,
 		"--data-root", a.paths.DataRoot,
+		"--runtime-env-dir", a.paths.RuntimeEnv,
 		"--torch-backend", torchBackend,
 		"--mirror", mirror,
 	)
