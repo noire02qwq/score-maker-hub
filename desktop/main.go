@@ -7,6 +7,8 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 )
 
 func main() {
@@ -34,6 +36,17 @@ func main() {
 		OnShutdown: app.Shutdown,
 		Bind: []interface{}{
 			app,
+		},
+		Linux: &linux.Options{
+			Icon:        appIconPNG,
+			ProgramName: "score-maker-hub",
+		},
+		Mac: &mac.Options{
+			About: &mac.AboutInfo{
+				Title:   "Score Maker Hub",
+				Message: "Multi-model music transcription workbench (v" + AppVersion + ")",
+				Icon:    appIconPNG,
+			},
 		},
 	}); err != nil {
 		log.Fatalf("wails run: %v", err)

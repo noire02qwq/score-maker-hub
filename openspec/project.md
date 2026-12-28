@@ -69,7 +69,7 @@ flowchart LR
 
 ## 5. 环境红线、工程纪律与许可收窄
 
-1. **严禁向 C 盘安装任何全局依赖**：复用本机 Go/Node/Docker/Conda；缓存落入 `.cache/`；缺失工具装入 `D:\Tools`。
+1. **已分区 Windows 开发机严禁向 C 盘安装任何全局依赖**（未分区 Windows 或 macOS / Linux 开发机不受此限）：复用本机 Go/Node/Docker/Conda；缓存落入 `.cache/`；已分区 Windows 缺失工具装入非系统盘（如 `D:\Tools`）。
 2. **大文件忽略**：模型权重、上传音频、输出产物与缓存均由 `.gitignore` 忽略；模型权重不打入桌面安装包。
 3. **开源许可收窄**：源码统一采用 **Apache License 2.0**。`MuseScore 4`（GPL-3.0）仅作为独立外部 CLI 子进程调用，不打入安装包。`MuScriptor`、`DuET` 官方权重为 **CC BY-NC 4.0**（非商用），不随仓库或安装包分发。
 4. **跨平台运维脚本双端同步规范（强制）**：`scripts/` 下所有 PowerShell 脚本（`.ps1`）必须同步维护等价的 macOS/Linux Bash 脚本（`.sh`，兼容 macOS Bash 3.2 与 Debian/Fedora Bash 5.x），并在同一分支/提交集中同步变更。

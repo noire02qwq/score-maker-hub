@@ -4,7 +4,7 @@
 
 ## 1. 环境红线
 
-- **严禁向 C 盘安装任何全局依赖**。
+- **已分区 Windows 开发机严禁向 C 盘安装任何全局依赖**（未分区 Windows 或 macOS / Linux 开发机不受此限）。
 - 复用本机已有工具：Go（`D:\dev\go`）、Node / `pnpm`、Docker、Conda Python。
 - 仓库内缓存隔离：`.cache/pnpm-store`、`.cache/uv`、`.cache/run`。
 - 若本机缺失 `pnpm` / `uv` 等全局 CLI，`scripts/services.ps1` 统一安装至 `D:\Tools`。
