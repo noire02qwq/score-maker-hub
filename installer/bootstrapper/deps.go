@@ -55,15 +55,21 @@ func fileExists(p string) bool {
 }
 
 func findInToolsOrPath(layout Layout, names []string, subPaths []string) string {
+	// Prefer bundled tools under ResourceDir/tools, then DataRoot/tools, then system PATH.
+	for _, root := range []string{layout.ResourceDir, layout.DataRoot} {
+		if root == "" {
+			continue
+		}
+		for _, sp := range subPaths {
+			cand := filepath.Join(root, "tools", filepath.FromSlash(sp))
+			if fileExists(cand) {
+				return cand
+			}
+		}
+	}
 	for _, n := range names {
 		if p, err := exec.LookPath(n); err == nil {
 			return p
-		}
-	}
-	for _, sp := range subPaths {
-		cand := filepath.Join(layout.ToolsDir, filepath.FromSlash(sp))
-		if fileExists(cand) {
-			return cand
 		}
 	}
 	return ""
@@ -104,10 +110,14 @@ func CheckDependencies(host HostInfo, layout Layout) DiagnosticsReport {
 		ID: "ffmpeg", Label: "ffmpeg", Status: statusFlag(ff != ""), Detail: orDefault(ff, "not found"), Path: ff, Required: true,
 	})
 
-	// git
+	// git (optional: DuET & Aria-AMT install from GitHub zipballs without git)
 	gt := findInToolsOrPath(layout, []string{"git"}, []string{"git/cmd/git.exe", "git/bin/git.exe", "git/bin/git"})
+	gitStatus := "optional"
+	if gt != "" {
+		gitStatus = "ok"
+	}
 	items = append(items, DepStatus{
-		ID: "git", Label: "git", Status: statusFlag(gt != ""), Detail: orDefault(gt, "not found"), Path: gt, Required: true,
+		ID: "git", Label: "git (Optional)", Status: gitStatus, Detail: orDefault(gt, "optional (not needed for zipball installs)"), Path: gt, Required: false,
 	})
 
 	// uv
@@ -241,7 +251,7 @@ func BuildInstallPlan(host HostInfo, layout Layout, opts InstallOptions) []PlanS
 		{
 			name:     "duet-transkun",
 			pyVer:    "3.11",
-			packages: []string{"transkun==2.0.1", "mido>=1.3,<2", "safetensors>=0.4,<1", "huggingface-hub>=0.25,<2", "pandas>=2,<4", "scipy>=1.11,<2", "numpy>=1.26,<3"},
+			packages: []string{"transkun==2.0.1", "mido>=1.3,<2", "safetensors>=0.4,<1", "huggingface-hub>=0.25,<2", "pandas>=2,<4", "scipy>=1.11,<2", "numpy>=1.26,<3", "https://github.com/wei-zeng98/DuET/archive/refs/heads/main.zip"},
 			torch:    true,
 		},
 		{
@@ -253,7 +263,7 @@ func BuildInstallPlan(host HostInfo, layout Layout, opts InstallOptions) []PlanS
 		{
 			name:     "aria",
 			pyVer:    "3.11",
-			packages: []string{"safetensors>=0.4,<1", "mido>=1.3,<2", "numpy>=1.26,<3"},
+			packages: []string{"safetensors>=0.4,<1", "mido>=1.3,<2", "numpy>=1.26,<3", "https://github.com/EleutherAI/aria-amt/archive/refs/heads/main.zip"},
 			torch:    true,
 		},
 	}
@@ -284,7 +294,11 @@ func BuildInstallPlan(host HostInfo, layout Layout, opts InstallOptions) []PlanS
 				Env:         baseEnv,
 			})
 		}
-		pArgs := append([]string{"pip", "install", "--python", pyExe, "--index-url", pipIdx}, vd.packages...)
+		pArgs := []string{"pip", "install", "--python", pyExe, "--index-url", pipIdx}
+		if vd.torch {
+			pArgs = append(pArgs, "--extra-index-url", torchIdx, "--index-strategy", "unsafe-best-match")
+		}
+		pArgs = append(pArgs, vd.packages...)
 		steps = append(steps, PlanStep{
 			ID:          "venv-pkgs-" + vd.name,
 			Description: fmt.Sprintf("Install packages into %s", vd.name),

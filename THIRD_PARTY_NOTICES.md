@@ -34,5 +34,7 @@
 | **Wails v2** | [wailsapp/wails](https://github.com/wailsapp/wails) | MIT |
 | **vue-i18n** | [intlify/vue-i18n](https://github.com/intlify/vue-i18n) | MIT |
 | **uv** | [astral-sh/uv](https://github.com/astral-sh/uv) | Apache-2.0 OR MIT |
+| **FFmpeg（LGPL 构建）** | [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) / [FFmpeg](https://ffmpeg.org/) | LGPL-2.1+（独立外部命令行工具随桌面包内置） |
+| **Microsoft Edge WebView2 Evergreen Bootstrapper** | [Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) | Microsoft Redistributable（仅 Windows 安装器按需唤起） |
 | **FastAPI / Uvicorn** | [fastapi/fastapi](https://github.com/fastapi/fastapi) | MIT / BSD-3-Clause |
 | **MySQL 8.0** | [mysql/mysql-server](https://github.com/mysql/mysql-server) | GPL-2.0（独立数据库容器运行） |

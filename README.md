@@ -225,8 +225,8 @@ cp -n .env.example .env
 
 | 平台 | 产出安装包 | 安装路径与数据目录 | 依赖补装策略（**均排除 CUDA**） |
 | --- | --- | --- | --- |
-| **Windows (`amd64`)** | `ScoreMakerHub-Setup-<ver>-windows-amd64.exe`（NSIS GUI） | **支持自定义安装目录**（`<InstallDir>`），程序、运行时与数据全自包含 | `smh-setup.exe` 检查并补装非 CUDA 依赖与 5 个隔离 Python venv；只读 `nvidia-smi` 选 `cu126`/`cpu` wheel |
-| **macOS (`arm64` / `amd64`)** | `ScoreMakerHub-<ver>-macos-<arch>.pkg` | 系统默认 `/Applications/ScoreMakerHub.app`；可写数据与运行时落入 `~/Library/Application Support/ScoreMakerHub/` | `postinstall` 与首次启动调用 `smh-setup` 准备用户可写运行时（免 root） |
+| **Windows (`amd64`)** | `ScoreMakerHub-Setup-<ver>-windows-amd64.exe`（NSIS GUI） | **支持自定义安装目录**（`<InstallDir>`），程序、运行时、工具与数据全自包含 | 内置 `uv` + LGPL `ffmpeg` + WebView2 引导器；NSIS 可勾选「安装时初始化 5 个 Python 推理环境」（也可装完在设置页一键补装） |
+| **macOS (`arm64` / `amd64`)** | `ScoreMakerHub-<ver>-macos-<arch>.dmg` | 拖拽安装至 `/Applications/ScoreMakerHub.app`；可写数据与运行时落入 `~/Library/Application Support/ScoreMakerHub/` | 内置 `uv`（及可选 `ffmpeg`）；首次运行在设置页一键准备用户可写运行时（免 root） |
 | **Linux Debian/Ubuntu (`amd64` / `arm64`)** | `score-maker-hub_<ver>_<arch>.deb`（`nfpm`） | 系统默认 `/opt/score-maker-hub/` + `.desktop`；数据与运行时落入 `~/.local/share/score-maker-hub/` | `apt` 自动补装 `webkit2gtk` / `gtk3` / `ffmpeg` / `libsndfile1` / `git` |
 | **Linux Fedora/RHEL (`amd64` / `arm64`)** | `score-maker-hub-<ver>.<arch>.rpm`（`nfpm`） | 系统默认 `/opt/score-maker-hub/` + `.desktop`；数据与运行时落入 `~/.local/share/score-maker-hub/` | `dnf` 自动补装 `webkit2gtk4.1` / `gtk3` / `ffmpeg-free` / `libsndfile` / `git` |
 
@@ -235,11 +235,16 @@ cp -n .env.example .env
 ```powershell
 # Windows（需本机 Go 1.25 + pnpm + NSIS）
 powershell -File scripts\package\build-installer.ps1 -Version 0.2.0
+
+# 在 Windows 上通过本地 Ubuntu 24.04 Docker 镜像离线打包 Linux .deb + .rpm
+powershell -File scripts\package\build-linux-docker.ps1 -Version 0.2.0
 ```
 
 ```bash
-# macOS（生成 .pkg） / Linux（需 nfpm，生成 .deb + .rpm）
+# macOS（生成 .dmg） / Linux（需 nfpm，生成 .deb + .rpm）
 ./scripts/package/build-installer.sh --version 0.2.0
+# 或在任意安装了 Docker 的主机上打包 Linux .deb + .rpm
+./scripts/package/build-linux-docker.sh --version 0.2.0
 ```
 
 **自动化跨平台发包 CI**：推送 `v*` 标签或手动触发 [.github/workflows/release-desktop.yml](./.github/workflows/release-desktop.yml)，自动在 `windows-latest` / `macos-latest` / `ubuntu-24.04` 跑完测试并产出全部原生安装包。

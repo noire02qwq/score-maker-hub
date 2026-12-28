@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 
 	"github.com/wailsapp/wails/v2"
@@ -15,6 +16,9 @@ func main() {
 	}
 
 	app := NewDefaultApp()
+	if err := app.StartBackend(context.Background(), "127.0.0.1:0"); err != nil {
+		log.Printf("[desktop] pre-startup embedded backend failed: %v", err)
+	}
 
 	if err := wails.Run(&options.App{
 		Title:     "Score Maker Hub",
@@ -23,7 +27,8 @@ func main() {
 		MinWidth:  1024,
 		MinHeight: 680,
 		AssetServer: &assetserver.Options{
-			Assets: assets,
+			Assets:  assets,
+			Handler: app.APIProxyHandler(),
 		},
 		OnStartup:  app.Startup,
 		OnShutdown: app.Shutdown,

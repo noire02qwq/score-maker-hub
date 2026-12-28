@@ -6,14 +6,14 @@
 
 用户在一台**全新的电脑**上只需下载**一个安装包**，即可完成必要依赖（**不含 CUDA**）检测与自动补装，并开箱使用完整的 **Score Maker Hub** 桌面应用，无需手动安装 Docker、MySQL、Node、Go 或 Python。
 
-- **Windows**：支持**自定义安装目录**（`<InstallDir>`）。
-- **macOS / Linux**：走**系统默认安装**路径（标准 `.pkg` / `.deb` / `.rpm`），用户数据与可写 Python 虚拟环境落入各自平台标准用户目录，避免运行时或修复环境时要求 root/sudo。
+- **Windows**：支持**自定义安装目录**（`<InstallDir>`），内置 `uv`、LGPL `ffmpeg`、WebView2 Evergreen 引导器与 `runtimes/`。
+- **macOS / Linux**：macOS 提供原生 `.dmg`（拖拽至 `/Applications/`），Linux 提供标准 `.deb` / `.rpm`（默认安装至 `/opt/score-maker-hub/`）；用户数据与可写 Python 虚拟环境落入各自平台标准用户目录，避免运行时或修复环境时要求 root/sudo。
 
 ## 2. 桌面应用架构（`desktop/`）
 
 - **外壳**：**Wails v2**（Go + 系统原生 WebView），内嵌 `frontend/dist`。
-- **后端**：同一桌面进程内直接启动 Go Kratos HTTP/SSE 服务，**仅绑定 `127.0.0.1:<port>`**，存储模式默认为 `sqlite`（`modernc.org/sqlite` + `pressly/goose` v3 自动迁移）。
-- **Wails 原生绑定方法**（与 `frontend/src/api/client.ts` 已预留接口对接）：
+- **后端**：在 `wails.Run` 之前幂等启动进程内 Go Kratos HTTP/SSE 服务，**仅绑定 `127.0.0.1:<port>`**，存储模式默认为 `sqlite`（`modernc.org/sqlite` + `pressly/goose` v3 自动迁移），并在 `AssetServer.Handler` 挂载 `/api/*` 反向代理作为同源兜底。
+- **Wails 原生绑定方法**（与 `frontend/src/api/client.ts` 已对接，前端启动时通过 `await initApiBase()` 异步等待 `GetApiBase()` Promise）：
   - `GetApiBase() string`：返回进程内后端回环地址（如 `http://127.0.0.1:24000`）。
   - `SelectDirectory(defaultPath string) (string, error)`：唤起系统原生目录选择框。
   - `OpenInFileManager(path string) error`：在 Windows 资源管理器 / macOS Finder / Linux `xdg-open` 中打开目标目录。
@@ -70,10 +70,10 @@
 
 | 平台 | 架构 | 主交付物 | 安装方式与系统集成 |
 | --- | --- | --- | --- |
-| **Windows** | `amd64` | `ScoreMakerHub-Setup-<ver>-windows-amd64.exe`（NSIS GUI） | **支持自定义安装目录**（`<InstallDir>`）；桌面与开始菜单快捷方式、控制面板卸载项 |
-| **macOS** | `arm64` / `amd64` | `ScoreMakerHub-<ver>-macos-<arch>.pkg`（`pkgbuild` + `productbuild`） | **系统默认安装**至 `/Applications/ScoreMakerHub.app`；`postinstall` 与首次启动调用 `smh-setup` |
-| **Linux (Debian/Ubuntu)** | `amd64` / `arm64` | `score-maker-hub_<ver>_<arch>.deb`（`nfpm`） | **系统默认安装**至 `/opt/score-maker-hub/` + `.desktop` + `/usr/bin/score-maker-hub`；`apt` 自动补装系统依赖，`postinst` 与首次启动调用 `smh-setup` |
-| **Linux (Fedora/RHEL)** | `amd64` / `arm64` | `score-maker-hub-<ver>.<arch>.rpm`（`nfpm`） | **系统默认安装**至 `/opt/score-maker-hub/` + `.desktop` + `/usr/bin/score-maker-hub`；`dnf` 自动补装系统依赖，`%post` 与首次启动调用 `smh-setup` |
+| **Windows** | `amd64` | `ScoreMakerHub-Setup-<ver>-windows-amd64.exe`（NSIS GUI） | **支持自定义安装目录**（`<InstallDir>`）；内置 `uv`/`ffmpeg`/WebView2 引导器，组件页可选「安装时初始化 5 个 Python 推理环境」 |
+| **macOS** | `arm64` / `amd64` | `ScoreMakerHub-<ver>-macos-<arch>.dmg`（`hdiutil` UDZO） | 拖拽至 `/Applications/ScoreMakerHub.app`；内置 `uv`（及可选 `ffmpeg`）；数据落入 `~/Library/Application Support/ScoreMakerHub/` |
+| **Linux (Debian/Ubuntu)** | `amd64` / `arm64` | `score-maker-hub_<ver>_<arch>.deb`（`nfpm`） | **系统默认安装**至 `/opt/score-maker-hub/` + `.desktop` + `/usr/bin/score-maker-hub`；内置 `uv` 与 LGPL `ffmpeg`（`amd64`）；支持 `build-linux-docker.{ps1,sh}` 本地构建 |
+| **Linux (Fedora/RHEL)** | `amd64` / `arm64` | `score-maker-hub-<ver>.<arch>.rpm`（`nfpm`） | **系统默认安装**至 `/opt/score-maker-hub/` + `.desktop` + `/usr/bin/score-maker-hub`；内置 `uv` 与 LGPL `ffmpeg`（`amd64`）；支持 `build-linux-docker.{ps1,sh}` 本地构建 |
 
 ## 6. 非 CUDA 依赖检测与补装矩阵
 
@@ -83,7 +83,7 @@
 | **C++ 运行库** | VC++ Redistributable（检查 `vcruntime140.dll`） | — | — | — |
 | **`ffmpeg`** | 静态版至 `<InstallDir>/tools/ffmpeg` | 静态版至 `~/Library/Application Support/ScoreMakerHub/tools/ffmpeg` 或系统 `ffmpeg` | `.deb` `Depends`：`ffmpeg`（静态回退） | `.rpm` `Requires`：`ffmpeg-free`（静态回退） |
 | **`libsndfile`** | 随工具/wheel 内置 | 随工具/wheel 内置 | `.deb` `Depends`：`libsndfile1` | `.rpm` `Requires`：`libsndfile` |
-| **`git`** | 便携版按需至 `<InstallDir>/tools/git` | 系统/CLT/Homebrew | `.deb` `Depends`：`git` | `.rpm` `Requires`：`git` |
+| **`git`（可选）** | `DuET` / `Aria-AMT` 通过 GitHub zipball 安装，不强制依赖 | 同左 | `.deb` `Depends`：`git`（可选） | `.rpm` `Requires`：`git`（可选） |
 | **Python 隔离 venv** | 内置 `uv` 安装 Py3.12 / Py3.11 并建 5 个 venv（`bytedance` 强制 `numpy<2.0`） | 同左（落入用户可写目录，免 root） | 同左（落入用户可写目录，免 root） | 同左（落入用户可写目录，免 root） |
 | **CUDA / NVIDIA 驱动 / cuDNN** | **严格排除，永不安装**（仅只读探测选 wheel） | 排除（Apple Silicon 走 MPS） | **严格排除，永不安装** | **严格排除，永不安装** |
 | **MuseScore 4（可选）** | GPL-3.0，不随包分发，仅检测提示 | 同左 | 同左 | 同左 |

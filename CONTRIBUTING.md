@@ -87,7 +87,7 @@ Go 依赖请保持与 **Go 1.25** 兼容（当前锁定 `goose/v3@v3.26.0`、`mo
   - 新增或修改前端可见文案时，必须同步更新 `frontend/src/i18n/locales/zh-CN.ts` 与 `frontend/src/i18n/locales/en-US.ts`，并确保 `pnpm test` 中的 `i18n.spec.ts` 通过。
   - 排版类 `.heti.smh-prose` 仅作用于 `zh-CN` 中文正文容器，切勿影响英文模式排版。
 - **桌面安装包与 `smh-setup`**：
-  - **Windows（NSIS）**支持自定义安装目录；**macOS（`.pkg`）**与 **Linux（`.deb` / `.rpm`）**使用系统默认安装路径。
+  - **Windows（NSIS）**支持自定义安装目录，内置 `uv`、LGPL `ffmpeg` 与 WebView2 Evergreen 引导器，组件页提供可选「安装时初始化 5 个 Python 推理环境」；**macOS（`.dmg`）**拖拽至 `/Applications/`，**Linux（`.deb` / `.rpm`）**使用系统默认路径 `/opt/score-maker-hub/`（支持 `scripts/package/build-linux-docker.{ps1,sh}` 本地 Docker 构建）。
   - `installer/bootstrapper`（`smh-setup`）严格排除 NVIDIA 驱动、CUDA Toolkit 与 cuDNN 自动安装，仅通过只读 `nvidia-smi` 探测决定 PyTorch wheel 版本。
   - 本地打包产物输出至 `dist/installer/` 并同步到 `releases/v<ver>/`，两个目录均已加入 `.gitignore`，仅供后续发布 GitHub Release 使用。
 

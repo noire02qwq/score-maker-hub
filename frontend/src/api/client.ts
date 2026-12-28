@@ -1,17 +1,39 @@
-// 统一 API 客户端：兼容 Docker 同源反代与下期 Wails 桌面地址注入
+// 统一 API 客户端：兼容 Docker 同源反代与 Wails 桌面地址注入
+
+let cachedApiBase = ''
+
+export function resetApiBaseCacheForTest(): void {
+  cachedApiBase = ''
+}
+
+export async function initApiBase(): Promise<string> {
+  const w = window as unknown as {
+    go?: { main?: { App?: { GetApiBase?: () => Promise<string> | string } } }
+  }
+  const fn = w.go?.main?.App?.GetApiBase
+  if (typeof fn !== 'function') {
+    return ''
+  }
+  for (let attempt = 0; attempt < 15; attempt++) {
+    try {
+      const val = await fn()
+      if (typeof val === 'string' && val.trim()) {
+        cachedApiBase = val.trim().replace(/\/$/, '')
+        return cachedApiBase
+      }
+    } catch {
+      // ignore transient startup errors and retry
+    }
+    if (attempt < 14) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
+  return ''
+}
 
 function resolveApiBase(): string {
-  const w = window as unknown as {
-    go?: { main?: { App?: { GetApiBase?: () => unknown } } }
-  }
-  try {
-    const fn = w.go?.main?.App?.GetApiBase
-    if (typeof fn === 'function') {
-      const v = fn()
-      if (typeof v === 'string' && v) return v.replace(/\/$/, '')
-    }
-  } catch {
-    // Wails 运行时未注入时退回同源 /api
+  if (cachedApiBase) {
+    return cachedApiBase
   }
   return (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
 }
