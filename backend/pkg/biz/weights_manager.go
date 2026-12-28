@@ -201,9 +201,28 @@ func (wm *WeightsManager) runDownload(ctx context.Context, spec WeightSpec, sour
 			continue
 		}
 
-		url := f.MirrorURL
-		if source == "hf" || url == "" {
-			url = f.OfficialURL
+		// Preferred source first, then automatically fall back to the other source
+		// (e.g. huggingface.co is often unreachable in some regions; hf-mirror.com may lag behind).
+		candidates := make([]string, 0, 2)
+		if source == "hf" {
+			candidates = append(candidates, f.OfficialURL, f.MirrorURL)
+		} else {
+			candidates = append(candidates, f.MirrorURL, f.OfficialURL)
+		}
+		urls := make([]string, 0, 2)
+		for _, u := range candidates {
+			if u == "" {
+				continue
+			}
+			dup := false
+			for _, e := range urls {
+				if e == u {
+					dup = true
+				}
+			}
+			if !dup {
+				urls = append(urls, u)
+			}
 		}
 
 		wm.mu.Lock()
@@ -214,13 +233,22 @@ func (wm *WeightsManager) runDownload(ctx context.Context, spec WeightSpec, sour
 		job.activeFile = f.Name
 		wm.mu.Unlock()
 
-		n, err := wm.downloadSingleFile(ctx, url, dst, spec.RequiresHFToken, hfToken, spec.GatePageURL, spec.EstimatedMB, spec.ID, job, completedFilesBytes)
-		if err != nil {
+		var n int64
+		var err error
+		var errs []string
+		for _, url := range urls {
+			n, err = wm.downloadSingleFile(ctx, url, dst, spec.RequiresHFToken, hfToken, spec.GatePageURL, spec.EstimatedMB, spec.ID, job, completedFilesBytes)
+			if err == nil {
+				break
+			}
 			if ctx.Err() != nil {
 				wm.clearIfCurrent(spec.ID, job)
 				return
 			}
-			wm.finishError(spec.ID, job, err)
+			errs = append(errs, err.Error())
+		}
+		if err != nil {
+			wm.finishError(spec.ID, job, errors.New(strings.Join(errs, "；已自动切换另一下载源重试仍失败：")))
 			return
 		}
 		completedFilesBytes += n
@@ -254,10 +282,10 @@ func (wm *WeightsManager) downloadSingleFile(
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		if gatePageURL != "" {
+		if gatePageURL != "" && useToken {
 			return 0, fmt.Errorf("下载失败 HTTP %d：当前 Token 无权访问该仓库，请先前往 %s 同意许可，或切换至「国内镜像 (ModelScope / hf-mirror)」下载", resp.StatusCode, gatePageURL)
 		}
-		return 0, fmt.Errorf("下载失败 HTTP %d：鉴权未通过或无访问权限，请检查 HF Token 或切换至国内镜像源", resp.StatusCode)
+		return 0, fmt.Errorf("下载失败 HTTP %d：鉴权未通过或无访问权限，请切换下载源后重试", resp.StatusCode)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return 0, fmt.Errorf("下载失败 HTTP %d: %s", resp.StatusCode, url)

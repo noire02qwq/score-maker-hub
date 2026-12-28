@@ -1,14 +1,64 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
 )
+
+func TestDesktopAppMultipartUploadCreatesDraftWithoutCrash(t *testing.T) {
+	tmp := t.TempDir()
+	paths := ResolveDesktopPaths("windows", filepath.Join(tmp, "bin"), tmp, "", tmp, tmp)
+	app := NewApp(paths)
+	ctx := context.Background()
+	if err := app.StartBackend(ctx, "127.0.0.1:0"); err != nil {
+		t.Fatalf("StartBackend: %v", err)
+	}
+	defer app.Shutdown(ctx)
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, _ := mw.CreateFormFile("file", "测试 音频.wav")
+	_, _ = fw.Write(bytes.Repeat([]byte("RIFF"), 4096))
+	_ = mw.WriteField("model_id", "duet")
+	_ = mw.WriteField("name", "测试 音频")
+	_ = mw.Close()
+
+	for _, via := range []string{"direct", "proxy"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", bytes.NewReader(body.Bytes()))
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		var status int
+		var raw []byte
+		if via == "proxy" {
+			rec := httptest.NewRecorder()
+			app.APIProxyHandler().ServeHTTP(rec, req)
+			status, raw = rec.Code, rec.Body.Bytes()
+		} else {
+			r2, err := http.NewRequest(http.MethodPost, app.GetApiBase()+"/api/v1/tasks", bytes.NewReader(body.Bytes()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r2.Header.Set("Content-Type", mw.FormDataContentType())
+			resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(r2)
+			if err != nil {
+				t.Fatalf("%s upload: %v", via, err)
+			}
+			raw, _ = io.ReadAll(resp.Body)
+			resp.Body.Close()
+			status = resp.StatusCode
+		}
+		if status != http.StatusCreated {
+			t.Fatalf("%s upload status=%d body=%s", via, status, raw)
+		}
+	}
+}
 
 func TestDesktopAppEmbeddedBackendLifecycle(t *testing.T) {
 	tmp := t.TempDir()

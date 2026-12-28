@@ -279,7 +279,7 @@ const columns = computed<DataTableColumns<WeightStatus>>(() => [
             { style: 'font-size: 11px; color: var(--smh-text-muted); white-space: normal; word-break: break-word' },
             row.download_error || t('settings.weightRetryHint'),
           ),
-          row.gate_page_url
+          row.requires_hf_token && row.gate_page_url
             ? h(
                 NButton,
                 {

@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/logger"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
@@ -18,11 +19,16 @@ func main() {
 	}
 
 	app := NewDefaultApp()
+	logPath, closeLog := setupCrashLogging(app.paths)
+	defer closeLog()
+	defer recoverAndLog("main")
 	if err := app.StartBackend(context.Background(), "127.0.0.1:0"); err != nil {
 		log.Printf("[desktop] pre-startup embedded backend failed: %v", err)
 	}
 
 	if err := wails.Run(&options.App{
+		Logger:    logger.NewFileLogger(logFileLogger(logPath)),
+		LogLevel:  logger.INFO,
 		Title:     "Score Maker Hub",
 		Width:     1280,
 		Height:    820,

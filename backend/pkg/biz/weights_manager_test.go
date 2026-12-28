@@ -176,6 +176,49 @@ func TestWeightsManagerPreservesAuthAcrossHFHostsAndStripsCDN(t *testing.T) {
 	}
 }
 
+func TestWeightsManagerFallsBackToMirrorWhenOfficialUnreachable(t *testing.T) {
+	payload := bytes.Repeat([]byte("C"), 4096)
+	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "4096")
+		_, _ = w.Write(payload)
+	}))
+	defer mirror.Close()
+	// Official host is a closed listener -> connection error (simulates TLS handshake timeout / GFW).
+	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	deadURL := dead.URL
+	dead.Close()
+
+	catalog := []WeightSpec{
+		{
+			ID:              "open-model",
+			ModelID:         ModelDuET,
+			SubDir:          "duet",
+			MarkerFiles:     []string{"model.safetensors"},
+			Files:           []WeightFile{{Name: "model.safetensors", OfficialURL: deadURL + "/m", MirrorURL: mirror.URL + "/m"}},
+			RequiresHFToken: false,
+			GatePageURL:     "https://huggingface.co/Wayne42/DuET",
+		},
+	}
+	modelsDir := t.TempDir()
+	wm := NewWeightsManager(modelsDir, catalog, mirror.Client())
+	// User picked official source, but it is unreachable: must auto-fallback to mirror, no token needed.
+	if err := wm.StartDownload("open-model", "hf", ""); err != nil {
+		t.Fatalf("StartDownload failed: %v", err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		list := wm.List()
+		if len(list) == 1 && list[0].Status == "ready" {
+			return
+		}
+		if len(list) == 1 && list[0].Status == "error" {
+			t.Fatalf("expected automatic fallback to mirror, got error: %s", list[0].DownloadError)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for fallback download, last=%+v", wm.List())
+}
+
 func TestWeightsManagerFriendly403Message(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
