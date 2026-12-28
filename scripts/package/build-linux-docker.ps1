@@ -10,7 +10,12 @@ $ErrorActionPreference = "Stop"
 $imageTag = "score-maker-hub-linux-pkg-builder:24.04"
 $dockerfile = Join-Path $script:RepoRoot "installer\linux\Dockerfile.build"
 
-$existing = docker image inspect $imageTag 2>$null
+$existing = $false
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+docker image inspect $imageTag *> $null
+if ($LASTEXITCODE -eq 0) { $existing = $true }
+$ErrorActionPreference = $prevEap
 if ($RebuildImage -or -not $existing) {
     Write-Host "[1/2] 构建 Linux 打包镜像: $imageTag ..." -ForegroundColor Cyan
     docker build -t $imageTag -f $dockerfile $script:RepoRoot
