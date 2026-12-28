@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -16,12 +17,13 @@ type DesktopPaths struct {
 	OutputsDir  string
 	ModelsDir   string
 	SQLitePath  string
-	RuntimeEnv  string
-	PythonDir   string
-	VenvsDir    string
-	ToolsDir    string
-	ConfigPath  string
-	SetupExe    string
+	RuntimeEnv   string
+	PythonDir    string
+	PythonBinDir string
+	VenvsDir     string
+	ToolsDir     string
+	ConfigPath   string
+	SetupExe     string
 }
 
 // ResolveDesktopPaths computes platform-appropriate paths.
@@ -102,11 +104,46 @@ func ResolveDesktopPaths(goos, exeDir, homeDir, xdgDataHome, envInstallDir, envD
 		OutputsDir:  filepath.Join(dataDir, "outputs"),
 		ModelsDir:   filepath.Join(dataDir, "models"),
 		SQLitePath:  filepath.Join(dataDir, "score_maker_hub.db"),
-		RuntimeEnv:  runtimeEnv,
-		PythonDir:   filepath.Join(runtimeEnv, "python"),
-		VenvsDir:    filepath.Join(runtimeEnv, "venvs"),
-		ToolsDir:    filepath.Join(dataRoot, "tools"),
-		ConfigPath:  filepath.Join(dataRoot, "config.yaml"),
-		SetupExe:    setupExe,
+		RuntimeEnv:   runtimeEnv,
+		PythonDir:    filepath.Join(runtimeEnv, "python"),
+		PythonBinDir: filepath.Join(runtimeEnv, "bin"),
+		VenvsDir:     filepath.Join(runtimeEnv, "venvs"),
+		ToolsDir:     filepath.Join(dataRoot, "tools"),
+		ConfigPath:   filepath.Join(dataRoot, "config.yaml"),
+		SetupExe:     setupExe,
 	}
+}
+
+// ApplyRuntimeEnvDir overrides RuntimeEnv, PythonDir, PythonBinDir, and VenvsDir when customRuntimeEnv is set.
+func ApplyRuntimeEnvDir(p DesktopPaths, customRuntimeEnv string) DesktopPaths {
+	trimmed := strings.TrimSpace(customRuntimeEnv)
+	if trimmed == "" {
+		return p
+	}
+	rt := filepath.Clean(trimmed)
+	p.RuntimeEnv = rt
+	p.PythonDir = filepath.Join(rt, "python")
+	p.PythonBinDir = filepath.Join(rt, "bin")
+	p.VenvsDir = filepath.Join(rt, "venvs")
+	return p
+}
+
+// ReadRuntimeEnvDirFromConfig parses paths.runtime_env_dir from config.yaml if present.
+func ReadRuntimeEnvDirFromConfig(configPath string) string {
+	raw, err := os.ReadFile(configPath)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "runtime_env_dir:") {
+			continue
+		}
+		val := strings.TrimSpace(strings.TrimPrefix(trimmed, "runtime_env_dir:"))
+		val = strings.Trim(val, `"'`)
+		if val != "" {
+			return filepath.Clean(val)
+		}
+	}
+	return ""
 }

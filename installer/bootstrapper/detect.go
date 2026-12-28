@@ -32,11 +32,14 @@ type Layout struct {
 	OutputsDir  string `json:"outputs_dir"`
 	ModelsDir   string `json:"models_dir"`
 	SQLitePath  string `json:"sqlite_path"`
-	RuntimeEnv  string `json:"runtime_env"`
-	PythonDir   string `json:"python_dir"`
-	VenvsDir    string `json:"venvs_dir"`
-	ToolsDir    string `json:"tools_dir"`
-	ConfigPath  string `json:"config_path"`
+	RuntimeEnv   string `json:"runtime_env"`
+	PythonDir    string `json:"python_dir"`
+	PythonBinDir string `json:"python_bin_dir"`
+	VenvsDir     string `json:"venvs_dir"`
+	CacheDir     string `json:"cache_dir"`
+	TmpDir       string `json:"tmp_dir"`
+	ToolsDir     string `json:"tools_dir"`
+	ConfigPath   string `json:"config_path"`
 }
 
 // ParseOSRelease parses Linux /etc/os-release content and maps to "debian" or "fedora" family.
@@ -104,6 +107,12 @@ func DetectHost() HostInfo {
 // Windows keeps everything self-contained inside the user-chosen InstallDir.
 // macOS and Linux use system default install paths and user-writable data directories.
 func ResolveLayout(goos, installDir, dataRoot, homeDir, xdgDataHome string) Layout {
+	return ResolveLayoutWithRuntimeEnv(goos, installDir, dataRoot, "", homeDir, xdgDataHome)
+}
+
+// ResolveLayoutWithRuntimeEnv resolves paths while allowing an explicit custom runtime-env directory
+// for Python 3.11/3.12, bin shims, isolated venvs, caches, and temp files.
+func ResolveLayoutWithRuntimeEnv(goos, installDir, dataRoot, runtimeEnvDir, homeDir, xdgDataHome string) Layout {
 	osName := strings.ToLower(strings.TrimSpace(goos))
 	var inst, res, root string
 
@@ -150,21 +159,27 @@ func ResolveLayout(goos, installDir, dataRoot, homeDir, xdgDataHome string) Layo
 
 	dataDir := filepath.Join(root, "data")
 	rtEnv := filepath.Join(root, "runtime-env")
+	if strings.TrimSpace(runtimeEnvDir) != "" {
+		rtEnv = filepath.Clean(runtimeEnvDir)
+	}
 	return Layout{
-		OS:          osName,
-		InstallDir:  inst,
-		ResourceDir: res,
-		DataRoot:    root,
-		DataDir:     dataDir,
-		UploadsDir:  filepath.Join(dataDir, "uploads"),
-		OutputsDir:  filepath.Join(dataDir, "outputs"),
-		ModelsDir:   filepath.Join(dataDir, "models"),
-		SQLitePath:  filepath.Join(dataDir, "score_maker_hub.db"),
-		RuntimeEnv:  rtEnv,
-		PythonDir:   filepath.Join(rtEnv, "python"),
-		VenvsDir:    filepath.Join(rtEnv, "venvs"),
-		ToolsDir:    filepath.Join(root, "tools"),
-		ConfigPath:  filepath.Join(root, "config.yaml"),
+		OS:           osName,
+		InstallDir:   inst,
+		ResourceDir:  res,
+		DataRoot:     root,
+		DataDir:      dataDir,
+		UploadsDir:   filepath.Join(dataDir, "uploads"),
+		OutputsDir:   filepath.Join(dataDir, "outputs"),
+		ModelsDir:    filepath.Join(dataDir, "models"),
+		SQLitePath:   filepath.Join(dataDir, "score_maker_hub.db"),
+		RuntimeEnv:   rtEnv,
+		PythonDir:    filepath.Join(rtEnv, "python"),
+		PythonBinDir: filepath.Join(rtEnv, "bin"),
+		VenvsDir:     filepath.Join(rtEnv, "venvs"),
+		CacheDir:     filepath.Join(rtEnv, "cache"),
+		TmpDir:       filepath.Join(rtEnv, "tmp"),
+		ToolsDir:     filepath.Join(root, "tools"),
+		ConfigPath:   filepath.Join(root, "config.yaml"),
 	}
 }
 

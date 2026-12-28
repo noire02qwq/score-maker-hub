@@ -45,6 +45,37 @@ func TestBuildInstallPlanNeverInstallsCUDAAndPinsByteDanceNumpy(t *testing.T) {
 		t.Fatal("expected aria step to install aria-amt zipball without git")
 	}
 
+	// Verify custom runtime-env directory isolates ALL uv/pip/tmp caches away from C:\
+	customRt := filepath.Join("D:", "CustomPy")
+	winLayout := ResolveLayoutWithRuntimeEnv("windows", filepath.Join("E:", "SMH"), "", customRt, `C:\Users\demo`, "")
+	winPlan := BuildInstallPlan(HostInfo{OS: "windows", Arch: "amd64"}, winLayout, InstallOptions{TorchBackend: "cpu", Mirror: "cn"})
+	found312Default := false
+	found311 := false
+	for _, st := range winPlan {
+		joinedArgs := strings.Join(st.Args, " ")
+		joinedEnv := strings.Join(st.Env, "\n")
+		if st.ID == "uv-python-install-312" {
+			found312Default = strings.Contains(joinedArgs, "--default") && strings.Contains(joinedArgs, "--cache-dir")
+		}
+		if st.ID == "uv-python-install-311" {
+			found311 = strings.Contains(joinedArgs, "--cache-dir")
+		}
+		for _, wantKey := range []string{
+			"UV_PYTHON_INSTALL_DIR=" + filepath.Join(customRt, "python"),
+			"UV_PYTHON_BIN_DIR=" + filepath.Join(customRt, "bin"),
+			"UV_CACHE_DIR=" + filepath.Join(customRt, "cache", "uv"),
+			"TMP=" + filepath.Join(customRt, "tmp"),
+			"TEMP=" + filepath.Join(customRt, "tmp"),
+		} {
+			if !strings.Contains(joinedEnv, wantKey) {
+				t.Fatalf("step %s missing %q in env:\n%s", st.ID, wantKey, joinedEnv)
+			}
+		}
+	}
+	if !found312Default || !found311 {
+		t.Fatalf("expected uv-python-install-312 (--default) and uv-python-install-311 with --cache-dir")
+	}
+
 	// Dry-run emits JSON progress cleanly
 	var buf bytes.Buffer
 	if err := ExecutePlan(&buf, plan[:2], InstallOptions{DryRun: true, JSONOutput: true}); err != nil {

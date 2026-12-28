@@ -34,6 +34,7 @@ type PathsConfig struct {
 	DefaultOutputDir string `yaml:"default_output_dir"`
 	HostOutputRoot   string `yaml:"host_output_root"`
 	HostModelsRoot   string `yaml:"host_models_root"`
+	RuntimeEnvDir    string `yaml:"runtime_env_dir"`
 }
 
 type HFConfig struct {
@@ -126,6 +127,9 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("HOST_MODELS_ROOT"); v != "" {
 		cfg.Paths.HostModelsRoot = v
+	}
+	if v := os.Getenv("SMH_RUNTIME_ENV_DIR"); v != "" {
+		cfg.Paths.RuntimeEnvDir = v
 	}
 	if v := os.Getenv("HF_TOKEN"); v != "" {
 		cfg.HF.Token = v

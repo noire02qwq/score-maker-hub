@@ -216,17 +216,34 @@ func BuildInstallPlan(host HostInfo, layout Layout, opts InstallOptions) []PlanS
 	if uvBin == "" {
 		uvBin = "uv"
 	}
+	uvCacheDir := filepath.Join(layout.CacheDir, "uv")
+	pipCacheDir := filepath.Join(layout.CacheDir, "pip")
+	uvToolDir := filepath.Join(layout.RuntimeEnv, "uv-tools")
 	baseEnv := []string{
 		"UV_PYTHON_INSTALL_DIR=" + layout.PythonDir,
+		"UV_PYTHON_BIN_DIR=" + layout.PythonBinDir,
+		"UV_CACHE_DIR=" + uvCacheDir,
+		"UV_TOOL_DIR=" + uvToolDir,
+		"UV_TOOL_BIN_DIR=" + layout.PythonBinDir,
+		"PIP_CACHE_DIR=" + pipCacheDir,
+		"TMP=" + layout.TmpDir,
+		"TEMP=" + layout.TmpDir,
 		"UV_LINK_MODE=copy",
 	}
 
-	// Install managed Python 3.12 and 3.11
+	// Install managed Python 3.12 (default python/python3 shim) and 3.11 into runtime-env/python & runtime-env/bin
 	steps = append(steps, PlanStep{
-		ID:          "uv-python-install",
-		Description: "Install Python 3.12 and 3.11 via uv into runtime-env/python",
+		ID:          "uv-python-install-312",
+		Description: "Install Python 3.12 via uv into custom runtime-env directory",
 		Command:     uvBin,
-		Args:        []string{"python", "install", "3.12", "3.11"},
+		Args:        []string{"python", "install", "3.12", "--default", "--install-dir", layout.PythonDir, "--cache-dir", uvCacheDir},
+		Env:         baseEnv,
+	})
+	steps = append(steps, PlanStep{
+		ID:          "uv-python-install-311",
+		Description: "Install Python 3.11 via uv into custom runtime-env directory",
+		Command:     uvBin,
+		Args:        []string{"python", "install", "3.11", "--install-dir", layout.PythonDir, "--cache-dir", uvCacheDir},
 		Env:         baseEnv,
 	})
 
@@ -278,11 +295,11 @@ func BuildInstallPlan(host HostInfo, layout Layout, opts InstallOptions) []PlanS
 			ID:          "venv-create-" + vd.name,
 			Description: fmt.Sprintf("Create isolated Python %s venv: %s", vd.pyVer, vd.name),
 			Command:     uvBin,
-			Args:        []string{"venv", "--python", vd.pyVer, venvDir},
+			Args:        []string{"venv", "--python", vd.pyVer, "--cache-dir", uvCacheDir, venvDir},
 			Env:         baseEnv,
 		})
 		if vd.torch {
-			tArgs := []string{"pip", "install", "--python", pyExe, "--index-url", torchIdx, "--extra-index-url", pipIdx, "--index-strategy", "unsafe-best-match", "torch>=2.5,<3", "torchaudio>=2.5,<3"}
+			tArgs := []string{"pip", "install", "--python", pyExe, "--cache-dir", uvCacheDir, "--index-url", torchIdx, "--extra-index-url", pipIdx, "--index-strategy", "unsafe-best-match", "torch>=2.5,<3", "torchaudio>=2.5,<3"}
 			if vd.name == "bytedance" {
 				tArgs = append(tArgs, "numpy<2.0")
 			}
@@ -294,7 +311,7 @@ func BuildInstallPlan(host HostInfo, layout Layout, opts InstallOptions) []PlanS
 				Env:         baseEnv,
 			})
 		}
-		pArgs := []string{"pip", "install", "--python", pyExe, "--index-url", pipIdx}
+		pArgs := []string{"pip", "install", "--python", pyExe, "--cache-dir", uvCacheDir, "--index-url", pipIdx}
 		if vd.torch {
 			pArgs = append(pArgs, "--extra-index-url", torchIdx, "--index-strategy", "unsafe-best-match")
 		}
@@ -324,6 +341,24 @@ func emitProgress(out io.Writer, jsonMode bool, stepID, status, msg string) {
 	fmt.Fprintf(out, "[%s] %s: %s\n", status, stepID, msg)
 }
 
+// mergeEnv replaces matching keys (case-insensitive) so TMP/TEMP/UV_* overrides win cleanly.
+func mergeEnv(base, overrides []string) []string {
+	overrideKeys := map[string]bool{}
+	for _, kv := range overrides {
+		if idx := strings.IndexByte(kv, '='); idx > 0 {
+			overrideKeys[strings.ToUpper(kv[:idx])] = true
+		}
+	}
+	out := make([]string, 0, len(base)+len(overrides))
+	for _, kv := range base {
+		if idx := strings.IndexByte(kv, '='); idx > 0 && overrideKeys[strings.ToUpper(kv[:idx])] {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, overrides...)
+}
+
 func ExecutePlan(out io.Writer, steps []PlanStep, opts InstallOptions) error {
 	for _, st := range steps {
 		emitProgress(out, opts.JSONOutput, st.ID, "start", st.Description)
@@ -331,8 +366,20 @@ func ExecutePlan(out io.Writer, steps []PlanStep, opts InstallOptions) error {
 			emitProgress(out, opts.JSONOutput, st.ID, "dry-run", st.Command+" "+strings.Join(st.Args, " "))
 			continue
 		}
+		for _, kv := range st.Env {
+			if idx := strings.IndexByte(kv, '='); idx > 0 {
+				k := kv[:idx]
+				v := kv[idx+1:]
+				switch k {
+				case "UV_PYTHON_INSTALL_DIR", "UV_PYTHON_BIN_DIR", "UV_CACHE_DIR", "UV_TOOL_DIR", "UV_TOOL_BIN_DIR", "PIP_CACHE_DIR", "TMP", "TEMP":
+					if v != "" {
+						_ = os.MkdirAll(v, 0o755)
+					}
+				}
+			}
+		}
 		cmd := exec.Command(st.Command, st.Args...)
-		cmd.Env = append(os.Environ(), st.Env...)
+		cmd.Env = mergeEnv(os.Environ(), st.Env)
 		if !opts.JSONOutput {
 			cmd.Stdout = out
 			cmd.Stderr = out

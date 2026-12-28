@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,6 +20,26 @@ func TestResolveDesktopPathsWindowsCustomDir(t *testing.T) {
 	}
 	if !strings.HasSuffix(p.SetupExe, "smh-setup.exe") {
 		t.Fatalf("unexpected SetupExe: %q", p.SetupExe)
+	}
+
+	// Custom runtime_env_dir from config.yaml overrides PythonDir/PythonBinDir/VenvsDir
+	tmp := t.TempDir()
+	cfgPath := filepath.Join(tmp, "config.yaml")
+	customRt := filepath.Join("E:", "PyDeps", "smh-env")
+	content := "paths:\n  runtime_env_dir: \"" + filepath.ToSlash(customRt) + "\"\n"
+	if err := os.WriteFile(cfgPath, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	loaded := ReadRuntimeEnvDirFromConfig(cfgPath)
+	p2 := ApplyRuntimeEnvDir(p, loaded)
+	if p2.RuntimeEnv != filepath.Clean(customRt) {
+		t.Fatalf("RuntimeEnv = %q, want %q", p2.RuntimeEnv, filepath.Clean(customRt))
+	}
+	if p2.PythonBinDir != filepath.Join(filepath.Clean(customRt), "bin") {
+		t.Fatalf("PythonBinDir = %q", p2.PythonBinDir)
+	}
+	if p2.VenvsDir != filepath.Join(filepath.Clean(customRt), "venvs") {
+		t.Fatalf("VenvsDir = %q", p2.VenvsDir)
 	}
 }
 
