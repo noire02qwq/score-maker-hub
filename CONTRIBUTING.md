@@ -16,7 +16,7 @@
 | **Docker Desktop** | 可选 | 运行 5 容器本地服务（默认入口 `http://localhost:947`） |
 | **打包工具** | 可选 | Windows：`NSIS`（`makensis`）；Linux：`nfpm`；macOS：Xcode CLT（`pkgbuild`/`productbuild`） |
 
-> **Windows 磁盘红线**：在 Windows 开发机上**严禁向 `C:\` 安装任何全局依赖**。建议将 `pnpm` / `uv` 缓存隔离至仓库内 `.cache/` 目录（如 `.cache/pnpm-store`、`.cache/uv`），缺失的 CLI 工具统一安装到 `D:\Tools`。
+> **已分区 Windows 开发机磁盘红线**：在**已分区的 Windows 开发机**上，**严禁向 `C:\` 安装任何全局依赖**（未分区 Windows 或 macOS / Linux 开发机不受此限）。建议各平台统一将 `pnpm` / `uv` 缓存隔离至仓库内 `.cache/` 目录（如 `.cache/pnpm-store`、`.cache/uv`），已分区 Windows 上缺失的 CLI 工具统一安装到非系统盘（如 `D:\Tools`）。
 
 Go 依赖请保持与 **Go 1.25** 兼容（当前锁定 `goose/v3@v3.26.0`、`modernc.org/sqlite@v1.40.0`、`wails/v2@v2.11.0`），避免触发 Go 自动下载更高版本 toolchain。
 

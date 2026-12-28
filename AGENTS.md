@@ -27,7 +27,7 @@
 
 ## 3. 强制工程红线
 
-1. **Windows 磁盘红线**：开发机**严禁向 `C:\` 安装任何全局依赖**。项目缓存统一落入仓库 `.cache/`（如 `pnpm --store-dir e:\score-maker-hub\.cache\pnpm-store`）；缺失 CLI 工具安装到 `D:\Tools`。
+1. **Windows 分区磁盘红线**：仅适用于**已分区的 Windows 开发机**（未分区 Windows 或 macOS / Linux 开发机不受此限）——**严禁向 `C:\` 安装任何全局依赖**。项目缓存建议统一落入仓库 `.cache/`（如 `pnpm --store-dir e:\score-maker-hub\.cache\pnpm-store`）；缺失 CLI 工具安装到非系统盘（如 `D:\Tools`）。
 2. **Go 1.25 依赖版本锁定**：保持 Go 1.25 兼容依赖版本（`github.com/pressly/goose/v3@v3.26.0`、`modernc.org/sqlite@v1.40.0`、`github.com/wailsapp/wails/v2@v2.11.0`），避免触发 Go toolchain 自动下载升级。
 3. **双轨规格同步（版本链 + 架构分模块）**：变更前或同一分支内必须同步更新版本链规格 `docs/specs/<major>-<minor>-<patch>.md` 与受影响的架构模块规格 `openspec/specs/<module>/spec.md`。**严禁修改已冻结的历史版本快照（如 `docs/specs/0-1-0.md`）**。
 4. **运维与打包脚本双端同步**：`scripts/` 下任何 `.ps1` 改动必须在同一分支同步更新对应的 macOS/Linux `.sh`：

@@ -72,6 +72,13 @@ if [ "${OS_NAME}" = "darwin" ]; then
   if [ -d "${DIST_ROOT}/tools" ]; then
     cp -R "${DIST_ROOT}/tools" "${APP_STAGE}/Contents/Resources/tools"
   fi
+  if [ -f "${SMH_REPO_ROOT}/installer/macos/AppIcon.icns" ]; then
+    cp "${SMH_REPO_ROOT}/installer/macos/AppIcon.icns" "${APP_STAGE}/Contents/Resources/AppIcon.icns"
+    cp "${SMH_REPO_ROOT}/installer/macos/AppIcon.icns" "${DMG_STAGE}/.VolumeIcon.icns"
+    if command -v SetFile >/dev/null 2>&1; then
+      SetFile -a C "${DMG_STAGE}" 2>/dev/null || true
+    fi
+  fi
   cp "${SMH_REPO_ROOT}/installer/macos/Info.plist" "${APP_STAGE}/Contents/Info.plist"
   ln -s /Applications "${DMG_STAGE}/Applications"
 
